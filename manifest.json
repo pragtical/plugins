@@ -2807,7 +2807,7 @@
       "id": "doclens",
       "mod_version": "3",
       "name": "DocLens",
-      "remote": "https://github.com/TongshiWang/pragtical-doclens:14509d65942f677468dd154908c37907f9751003",
+      "remote": "https://github.com/TongshiWang/pragtical-doclens:d58b87e95d8a1dda6ba09f13c247a08d38363749",
       "tags": [
         "docx",
         "doc",
@@ -2823,7 +2823,7 @@
         "reader",
         "preview"
       ],
-      "version": "1.2.0"
+      "version": "1.2.1"
     }
   ],
   "remotes": [
