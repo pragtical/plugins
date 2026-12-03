@@ -2766,7 +2766,7 @@
       "id": "flying_island",
       "mod_version": "3",
       "name": "Flying Island",
-      "remote": "https://github.com/TongshiWang/pragtical-flying-island:451b66b889565f236bf63d1495c263d37df56ebe",
+      "remote": "https://github.com/TongshiWang/pragtical-flying-island:0d8c07a61813d3ebdc17fcb2c9c0fb6f0009fe33",
       "tags": [
         "ui",
         "theme",
@@ -2775,7 +2775,7 @@
         "transparency",
         "jetbrains"
       ],
-      "version": "1.0.1"
+      "version": "1.2.0"
     },
     {
       "description": "Simplified Chinese (zh-CN) UI localization for Pragtical covering menus, settings, dialogs, status bar, and Plugin Manager.",
@@ -2787,7 +2787,7 @@
       "id": "locale_zh_cn",
       "mod_version": "3",
       "name": "Simplified Chinese Localization",
-      "remote": "https://github.com/TongshiWang/pragtical-locale-zh-cn:0df1e832be01507afd272fd92f9aa1bd8a1d96b4",
+      "remote": "https://github.com/TongshiWang/pragtical-locale-zh-cn:90efae4d77793915c843407f3f8fb0d2dfb9cca6",
       "tags": [
         "locale",
         "i18n",
@@ -2795,7 +2795,7 @@
         "zh-cn",
         "ui"
       ],
-      "version": "1.0.0"
+      "version": "1.0.3"
     },
     {
       "description": "Dual-mode Office & PDF viewer for Pragtical supporting Word/Text (.docx/.doc/.docm/.dot/.dotx/.dotm/.rtf/.odt/.wps/.wpt), Presentations (.pptx/.ppt/.ppsx/.pps/.odp), and PDF (.pdf): fast pure-Lua Reading Mode + Exact Layout Mode (Word/PowerPoint/WPS/LibreOffice -> WinRT HiDPI pages), with anchor & slide scroll sync and Canvas LRU budget control.",
