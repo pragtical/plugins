@@ -2796,6 +2796,34 @@
         "ui"
       ],
       "version": "1.0.0"
+    },
+    {
+      "description": "Dual-mode Office & PDF viewer for Pragtical supporting Word/Text (.docx/.doc/.docm/.dot/.dotx/.dotm/.rtf/.odt/.wps/.wpt), Presentations (.pptx/.ppt/.ppsx/.pps/.odp), and PDF (.pdf): fast pure-Lua Reading Mode + Exact Layout Mode (Word/PowerPoint/WPS/LibreOffice -> WinRT HiDPI pages), with anchor & slide scroll sync and Canvas LRU budget control.",
+      "extra": {
+        "author": "TongshiWang",
+        "follow_branch": "main",
+        "license": "MIT"
+      },
+      "id": "doclens",
+      "mod_version": "3",
+      "name": "DocLens",
+      "remote": "https://github.com/TongshiWang/pragtical-doclens:14509d65942f677468dd154908c37907f9751003",
+      "tags": [
+        "docx",
+        "doc",
+        "rtf",
+        "odt",
+        "pptx",
+        "ppt",
+        "odp",
+        "pdf",
+        "word",
+        "powerpoint",
+        "viewer",
+        "reader",
+        "preview"
+      ],
+      "version": "1.2.0"
     }
   ],
   "remotes": [
