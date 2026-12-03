@@ -2780,6 +2780,28 @@
         "ui"
       ],
       "version": "1.0.0"
+    },
+    {
+      "description": "Dual-mode Word (.docx/.doc) & PDF viewer for Pragtical: fast pure-Lua Reading Mode + Exact Layout Mode (Word/WPS/LibreOffice -> WinRT HiDPI pages), with anchor-based scroll sync, configurable startup modes, and Canvas LRU budget control.",
+      "extra": {
+        "author": "TongshiWang",
+        "follow_branch": "main",
+        "license": "MIT"
+      },
+      "id": "doclens",
+      "mod_version": "3",
+      "name": "DocLens",
+      "remote": "https://github.com/TongshiWang/pragtical-doclens:6ff0c1092165fee64a70342e2dafcf68846db4a6",
+      "tags": [
+        "docx",
+        "doc",
+        "pdf",
+        "word",
+        "viewer",
+        "reader",
+        "preview"
+      ],
+      "version": "1.1.0"
     }
   ],
   "remotes": [
