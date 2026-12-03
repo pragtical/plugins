@@ -462,6 +462,22 @@
       "version": "0.6"
     },
     {
+      "description": "A go-to definition / search plugin",
+      "id": "_find",
+      "mod_version": "3",
+      "name": "_find",
+      "remote": "https://github.com/0riginaln0/_find:983a763329faa0a5776b4fb59e0332a29e65610e",
+      "version": "0.1.0"
+    },
+    {
+      "description": "Jump between symbols in the current document",
+      "id": "elevator",
+      "mod_version": "3",
+      "name": "Elevator",
+      "remote": "https://github.com/0riginaln0/elevator:12c30aa41745c821a39e955cb4f5417cbf5e5baf",
+      "version": "0.1.0"
+    },
+    {
       "description": "Quickly insert emoji via text description",
       "id": "emoji",
       "mod_version": "3",
