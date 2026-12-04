@@ -6,9 +6,9 @@ syntax.add {
   name = "Clojure",
   files = { "%.clj$", "%.cljs$", "%.cljc$", "%.edn$", "%.bb$" },
   comment = ";",
-  non_word_chars        = " \t\n/\\()\"':,.;<~@#$%^&*|+=[]{}`",
-  symbol_non_word_chars = " \t\n/\\()\"':,.;<~@#$%^&*|+=[]{}`",
-  symbol_pattern = "[%a_][%w_%-%?!>]*",
+  non_word_chars        = " \t\n/\\()\"':,.;<~@#$%^&|+=[]{}`",
+  symbol_non_word_chars = " \t\n/\\()\"':,.;<~@#$%^&|+=[]{}`",
+  symbol_pattern = "[%a_][%w_%-%?!>&*]*",
   patterns = {
     -- Comments: ';' to end of line (covers ; ;; ;;;)
     { pattern = ";.*",                              type = "comment"  },
