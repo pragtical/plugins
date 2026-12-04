@@ -223,10 +223,10 @@
     {
       "description": "AI-assisted coding with provider adapters, project context, guarded tools, and editor-native chat UI.",
       "id": "assistant",
-      "mod_version": "3.11.0",
+      "mod_version": "3.15.0",
       "name": "Assistant",
-      "remote": "https://github.com/pragtical/assistant:d17fcf0a55da84a80f1db665187c0b5efdb2ab24",
-      "version": "0.1.8"
+      "remote": "https://github.com/pragtical/assistant:fabe3fbd69c1c2b51189c2b1b6064bf79eda96f4",
+      "version": "0.2.0"
     },
     {
       "description": "Audio spectrum overlay and classic visualizer effects for built-in audio API.",
