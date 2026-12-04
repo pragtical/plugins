@@ -1,4 +1,5 @@
 -- mod-version:3
+-- Clojure syntax highlighting for Pragtical / Lite XL.
 -- Based on the Clojure Reader spec: https://clojure.org/reference/reader
 local syntax = require "core.syntax"
 
@@ -85,6 +86,7 @@ syntax.add {
     ["in-ns"]        = "keyword",
     ["create-ns"]    = "keyword",
     ["gen-class"]    = "keyword",
+    ["alias"]        = "keyword",
 
     -- Binding and control flow (core macros)
     ["fn"]           = "keyword",
