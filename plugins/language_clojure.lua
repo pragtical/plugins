@@ -1,5 +1,4 @@
 -- mod-version:3
--- Clojure syntax highlighting for Pragtical / Lite XL.
 -- Based on the Clojure Reader spec: https://clojure.org/reference/reader
 local syntax = require "core.syntax"
 
@@ -41,6 +40,9 @@ syntax.add {
     -- Symbols: one pattern covering every symbol character, so the
     -- symbols table below can match its entries
     { pattern = "[%a%%%*%+!_%-?%<%>=%./][%w%%%*%+!_%-?%<%>%=.:%'/]*", type = "normal" },
+
+    -- Highlight the first thing after ( as a function
+    { pattern = "%(%s*()[%a%%%*%+!_%-?%<%>=%./][%w%%%*%+!_%-?%<%>%=.:%'/]*", type = { "normal", "function" } },
   },
 
   symbols = {
