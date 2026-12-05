@@ -10,41 +10,31 @@ syntax.add {
   symbol_non_word_chars = " \t\n/\\()\"':,.;<~@#$%^&|+=[]{}`",
   symbol_pattern = "[%a_][%w_%-%?!>&*]*",
   patterns = {
-    -- Comments: ';' to end of line (covers ; ;; ;;;)
+    -- Comments
     { pattern = ";.*",                              type = "comment"  },
-
-    -- Regex patterns: #"..." (backslashes are literal inside)
-    { pattern = { '#"', '"', '\\' },                type = "string"   },
-
-    -- Strings: multi-line; \" and \\ are escapes
+    -- Regex patterns
+    { pattern = { '#"', '"', '\\' },                type = "string"   }, -- #"..."
+    -- Strings
     { pattern = { '"', '"', '\\' },                 type = "string"   },
-
-    -- Character literals: \a \newline \u03A9 and \( \+ ...
-    { pattern = "\\[%a%d][%w%-]*",                      type = "string"   },
-    { pattern = "\\%p",                             type = "string"   },
-
-    -- Symbolic values: ##Inf ##-Inf ##NaN
-    { pattern = "##[%w%-]+",                        type = "literal"  },
-
-    -- Keywords: :kw :person/name ::auto-resolved
-    { pattern = "::?[%w%%%*%+!_%-?%<%>%=%./':]+",   type = "keyword2" },
-
-    -- Tagged literals: #inst #uuid #foo/bar ...
-    { pattern = "#[%a][%w%%%*%+!_%-?%<%>%=.:%'/]*", type = "keyword2" },
-
-    -- Numbers: hex, radix, exponents, ratios, ints, N/M suffixes
-    { pattern = "-?0[xX]%x+",                       type = "number"   },
-    { pattern = "-?%d+[rR][%w]+",                   type = "number"   },
-    { pattern = "-?%d*%.?%d+[eE][-+]?%d+[MN]?",     type = "number"   },
-    { pattern = "-?%d+/%d+",                        type = "number"   },
-    { pattern = "-?%d*%.?%d+[MN]?",                 type = "number"   },
-
-    -- Symbols: one pattern covering every symbol character, so the
-    -- symbols table below can match its entries
-    { pattern = "[%a%%%*%+!_%-?%<%>=%./][%w%%%*%+!_%-?%<%>%=.:%'/]*", type = "normal" },
-
+    -- Character literals
+    { pattern = "\\[%a%d][%w-]*",                   type = "string"   }, -- \a \newline \u03A9
+    { pattern = "\\%p",                             type = "string"   }, -- \( \+
+    -- Symbolic values
+    { pattern = "##[%w-]+",                         type = "literal"  }, -- ##Inf ##-Inf ##NaN
+    -- Keywords
+    { pattern = "::?[%w-%%*+!_?<>=./':]+",   type = "keyword2" }, -- :kw :person/name ::auto-resolved ::keyword
+    -- Tagged literals
+    { pattern = "#[%a][%w-%%*+!_?<>=.:'/]*", type = "keyword2" }, -- #inst #uuid #foo/bar
+    -- Numbers
+    { pattern = "-?0[xX]%x+",                       type = "number"   }, -- hex 0x2a 0XFF -0x10
+    { pattern = "-?%d+[rR][%w]+",                   type = "number"   }, -- radix 2r101010 8R52 36r16
+    { pattern = "-?%d*%.?%d+[eE][-+]?%d+[M]?",      type = "number"   }, -- exponents, M suffixes 1e10 2.5E-3
+    { pattern = "-?%d+/%d+",                        type = "number"   }, -- ratios 22/7 -355/113
+    { pattern = "-?%d*%.?%d+[MN]?",                 type = "number"   }, -- ints, octal, N/M suffixes 42 -17 052 42N 1.5M
+    -- Symbols
+    { pattern = "[%a-%%*+!_?<>=./][%w-%%*+!_?<>=.:'/]*", type = "normal" },
     -- Highlight the first thing after ( as a function
-    { pattern = "%(%s*()[%a%%%*%+!_%-?%<%>=%./][%w%%%*%+!_%-?%<%>%=.:%'/]*", type = { "normal", "function" } },
+    { pattern = "%(%s*()[%a-%%*+!_?<>=./][%w-%%*+!_?<>=.:'/]*", type = { "normal", "function" } },
   },
 
   symbols = {
@@ -92,7 +82,7 @@ syntax.add {
     ["gen-class"]    = "keyword",
     ["alias"]        = "keyword",
 
-    -- Binding and control flow (core macros)
+    -- Binding and control flow
     ["fn"]           = "keyword",
     ["let"]          = "keyword",
     ["letfn"]        = "keyword",
@@ -135,7 +125,7 @@ syntax.add {
     ["lazy-cat"]     = "keyword",
     ["future"]       = "keyword",
 
-    -- Polymorphism and interop (core macros)
+    -- Polymorphism and interop
     ["reify"]           = "keyword",
     ["proxy"]           = "keyword",
     ["extend"]          = "keyword",
