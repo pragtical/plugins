@@ -6,9 +6,9 @@ syntax.add {
   name = "Clojure",
   files = { "%.clj$", "%.cljs$", "%.cljc$", "%.edn$", "%.bb$" },
   comment = ";",
-  non_word_chars        = " \t\n/\\()\"':,.;<~@#$%^&|+=[]{}`",
-  symbol_non_word_chars = " \t\n/\\()\"':,.;<~@#$%^&|+=[]{}`",
-  symbol_pattern = "[%a_][%w_%-%?!>&*]*",
+  non_word_chars        = " \t\n/\\()\";,@^`~[]{}#$%&|",
+  symbol_non_word_chars = " \t\n/\\()\";,@^`~[]{}#$%&|",
+  symbol_pattern = "[%a_%*%+!%-%?<>%=][%w_%*%+!%-%?'<>=%.:]*",
   patterns = {
     -- Comments
     { pattern = ";.*",                              type = "comment"  },
@@ -37,9 +37,9 @@ syntax.add {
     { pattern = "-?%d*%.?%d+[MN]?",            type = "number"   }, -- ints, octal, N/M suffixes 42 -17 052 42N 1.5M
 
     -- Symbols
-    { pattern = "[%a-%%*+!_?<>=./][%w-%%*+!_?<>=.:'/]*", type = "normal" },
-    -- Highlight the first thing after ( as a function
-    { pattern = "%(%s*()[%a-%%*+!_?<>=./][%w-%%*+!_?<>=.:'/]*", type = { "normal", "function" } },
+    { pattern = "[%a_%*%+!%-%?<>%=][%w_%*%+!%-%?'<>=%.:]*", type = "normal" },
+    -- Highlight the first thing after ( as a function.
+    { pattern = "%(%s*()[%a_%*%+!%-%?<>%=][%w_%*%+!%-%?'<>=%.:/]*", type = { "normal", "function" } },
   },
 
   symbols = {
