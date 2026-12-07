@@ -466,8 +466,8 @@
       "id": "_find",
       "mod_version": "3",
       "name": "_find",
-      "remote": "https://github.com/0riginaln0/_find:983a763329faa0a5776b4fb59e0332a29e65610e",
-      "version": "0.1.0"
+      "remote": "https://github.com/0riginaln0/_find:cc8601906976089d13884b5ad563c19a9f97179d",
+      "version": "0.2.0"
     },
     {
       "description": "Jump between symbols in the current document",
@@ -896,7 +896,7 @@
       "tags": [
         "language"
       ],
-      "version": "0.4"
+      "version": "0.5"
     },
     {
       "description": "Syntax for the CMake build system language",
