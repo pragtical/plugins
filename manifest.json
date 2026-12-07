@@ -579,8 +579,8 @@
       "description": "Code formatter for various languages",
       "id": "formatter",
       "mod_version": "3",
-      "remote": "https://github.com/pragtical/formatter:3a42a24de9eb6707eed9409fb8b6511a0bdb7ebc",
-      "version": "0.8.0"
+      "remote": "https://github.com/pragtical/formatter:561cb7437b4bfda09b4d39edd29207dfdd594445",
+      "version": "0.9.0"
     },
     {
       "description": "Show random quote via fortune in status bar",
