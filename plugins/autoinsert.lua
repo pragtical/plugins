@@ -16,7 +16,26 @@ config.plugins.autoinsert = common.merge({
     ['"'] = '"',
     ["'"] = "'",
     ["`"] = "`",
-  }
+  },
+  delete_matching_pair = true,
+  skip_inserting_closing_text = true,
+  config_spec = {
+    name = "Autoinsert",
+    {
+      label = "Delete Matching Pair",
+      description = "Delete the closing character along with the opening one.",
+      path = "delete_matching_pair",
+      type = "toggle",
+      default = true,
+    },
+    {
+      label = "Skip Closing Character Insertion",
+      description = "Step over an existing closing character instead of inserting it.",
+      path = "skip_inserting_closing_text",
+      type ="toggle",
+      default = true,
+    },
+  },
 }, config.plugins.autoinsert)
 
 
@@ -68,8 +87,12 @@ local function on_text_input_cursor(dv, idx, text, mapping)
   -- skip inserting closing text if already there,
   -- instead just move the cursor to the right of the chr
   if text == chr and is_closer(chr) then
-    dv.doc:move_to_cursor(idx, 1)
-    return true
+    if config.plugins.autoinsert.skip_inserting_closing_text then
+      dv.doc:move_to_cursor(idx, 1)
+      return true
+    else
+      return false
+    end
   end
 
   -- don't insert closing quote if we have a non-even number on this line
@@ -119,6 +142,8 @@ end
 -- @param doc DocView.doc
 -- @param idx number
 local function delete_matching_pair(doc, idx)
+  if not config.plugins.autoinsert.delete_matching_pair then return end
+
   local l1, c1, l2, c2 = doc:get_selection_idx(idx, true)
 
   -- skip backspace if at the beginning of the line
@@ -218,4 +243,3 @@ keymap.add {
   ["ctrl+backspace"]       = "autoinsert:delete-to-previous-word-start",
   ["ctrl+shift+backspace"] = "autoinsert:delete-to-start-of-line",
 }
-
