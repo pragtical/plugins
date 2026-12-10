@@ -265,13 +265,6 @@
       "version": "0.2"
     },
     {
-      "description": "Theme manager with base16 color schemes for Lite XL.",
-      "id": "base16",
-      "mod_version": "3",
-      "remote": "https://github.com/SmileYzn/base16.git:55b1c3fda3afe7dc2dd894f258389c64b9441da9",
-      "version": "0.4"
-    },
-    {
       "description": "Shows the current time and date in a view with large text *([screenshot](https://user-images.githubusercontent.com/3920290/82752891-3318df00-9db9-11ea-803f-261d80d5cf53.png))*",
       "id": "bigclock",
       "mod_version": "3",
@@ -2456,11 +2449,11 @@
       "version": "0.2"
     },
     {
-      "description": "Theme manager with base16 themes",
+      "description": "Base16 and Dayle Rees color schemes with a searchable picker, live adjustments, and standalone theme export",
       "id": "theme16",
       "mod_version": "3",
-      "remote": "https://github.com/monolifed/theme16:c39b33cb318d4baa2b4b9cc6e6370cb3ede3ef22",
-      "version": "0.1"
+      "remote": "https://github.com/pragtical/theme16:8a4d57ac2b79b3f50dc9796112f5ac781fdd04b0",
+      "version": "0.2"
     },
     {
       "description": "Select a theme based on filename of active document",
