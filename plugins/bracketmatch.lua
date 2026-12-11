@@ -270,7 +270,11 @@ local function draw_decoration(dv, x, y, line, col, width)
   -- color char or block style
   if conf.color_char or conf.style == "block" then
     for i = 1, width, 1 do
-      redraw_char(dv, x, y, screen_x, screen_y, screen_w, lh, line, col + i - 1,
+      local char_col = col + i - 1
+      local char_x, char_y = dv:get_line_screen_position(line, char_col)
+      local char_x2 = dv:get_line_screen_position(line, char_col + 1)
+      local char_w = math.abs(char_x2 - char_x)
+      redraw_char(dv, x, y, char_x, char_y, char_w, lh, line, char_col,
                   conf.style == "block" and block_color, conf.color_char and char_color)
     end
   end
