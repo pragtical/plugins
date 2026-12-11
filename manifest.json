@@ -2237,11 +2237,11 @@
       "version": "0.1.1"
     },
     {
-      "description": "Adds middle mouse click copy/paste (primary selection). To use this plugin, `xclip` must be installed.",
+      "description": "Automatically copies selected text and supports middle-click paste using native primary selection APIs or optional external commands.",
       "id": "primary_selection",
       "mod_version": "3",
       "path": "plugins/primary_selection.lua",
-      "version": "0.2"
+      "version": "0.3"
     },
     {
       "description": "Add blurry mask on inactive lines",

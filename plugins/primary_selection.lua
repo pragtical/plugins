@@ -15,12 +15,20 @@ local function string_to_cmd(s)
 end
 
 config.plugins.primary_selection = common.merge({
+  use_external_commands = false,
   command_in = { "xclip", "-in", "-selection", "primary" }, -- Command to use to copy the selection
   command_out = { "xclip", "-out", "-selection", "primary" }, -- Command to use to obtain the selection
   set_cursor = true, -- Set cursor on middle mouse click
   min_copy_time = 0.150, -- How much time to delay setting the selection; in seconds
   config_spec = {
     name = "Primary selection",
+    {
+      label = "Use external commands",
+      description = "Use copy and paste commands instead of the built-in primary selection API.",
+      path = "use_external_commands",
+      type = "toggle",
+      default = false,
+    },
     {
       label = "Command copy",
       description = "Command to use to copy the selection.",
@@ -64,6 +72,14 @@ config.plugins.primary_selection = common.merge({
 }, config.plugins.primary_selection)
 
 
+local function use_external_commands()
+  -- Keep supporting editor versions without native primary selection APIs.
+  return config.plugins.primary_selection.use_external_commands
+    or type(system.get_primary_selection) ~= "function"
+    or type(system.set_primary_selection) ~= "function"
+end
+
+
 local last_selection_data
 --[[
  = {
@@ -85,7 +101,15 @@ local function delayed_copy()
     local diff_time = current_time - data.time
     -- Check if enough time has passed since last selection change
     if diff_time >= config.plugins.primary_selection.min_copy_time then
-      if xclip_copy then xclip_copy:terminate() end
+      if xclip_copy then
+        if xclip_copy:running() then xclip_copy:terminate() end
+        xclip_copy = nil
+      end
+      local text = data.doc:get_text(data.line1, data.col1, data.line2, data.col2)
+      if not use_external_commands() then
+        system.set_primary_selection(text)
+        break
+      end
       if not config.plugins.primary_selection.command_in
        or #config.plugins.primary_selection.command_in == 0 then
         core.warn("No primary selection copy command set")
@@ -96,14 +120,16 @@ local function delayed_copy()
         core.warn("Unable to start copy command")
         break
       end
-      local text = data.doc:get_text(data.line1, data.col1, data.line2, data.col2)
       local nbytes = #text
       local total_written = 0
       -- In some rare cases xclip isn't fast enough so we need to retry sending the data
       local retry = 3
       repeat
         local written, err = xclip_copy:write(text)
-        if written == 0 or not written then
+        if not written then
+          core.error("Error while setting primary selection. " .. (err or ""))
+          break
+        elseif written == 0 then
           if retry > 0 then
             retry = retry - 1
             coroutine.yield(((3-retry) ^ 2) * 0.05)
@@ -156,8 +182,9 @@ end
 
 command.add("core.docview", {
   ["primary-selection:paste"] = function(dv, x, y, clicks, ...)
-    if not config.plugins.primary_selection.command_out
-     or #config.plugins.primary_selection.command_out == 0 then
+    local external = use_external_commands()
+    if external and (not config.plugins.primary_selection.command_out
+     or #config.plugins.primary_selection.command_out == 0) then
       core.warn("No primary selection paste command set")
       return
     end
@@ -166,19 +193,49 @@ command.add("core.docview", {
       core.on_event("mousepressed", "left", x, y, clicks, ...)
       core.on_event("mousereleased", "left", x, y, clicks, ...)
     end
-    local xclip = process.start(config.plugins.primary_selection.command_out)
+    if not external then
+      local text = system.get_primary_selection()
+      if text and #text > 0 then dv.doc:text_input(text) end
+      return
+    end
+    local xclip = process.start(config.plugins.primary_selection.command_out, {
+      stderr = process.REDIRECT_DISCARD
+    })
     if not xclip then
       core.warn("Unable to start paste command")
       return
     end
-    local text = {}
-    repeat
-      local buffer = xclip:read_stdout()
-      table.insert(text, buffer or "")
-    until not buffer
-    if #text > 0 then
-      dv.doc:text_input(table.concat(text))
-    end
+    xclip:close_stream(process.STREAM_STDIN)
+    core.add_thread(function()
+      local text = {}
+      local deadline = system.get_time() + 5
+      while true do
+        local buffer, err = xclip:read_stdout(65536)
+        if not buffer then
+          if err or xclip:returncode() ~= 0 then
+            if xclip:running() then xclip:kill() end
+            core.warn("Unable to read primary selection: %s", err or "paste command failed")
+            return
+          end
+          break
+        end
+        if #buffer > 0 then
+          text[#text + 1] = buffer
+          deadline = system.get_time() + 5
+        end
+        if system.get_time() >= deadline then
+          if xclip:running() then xclip:kill() end
+          core.warn("Primary selection paste command timed out")
+          return
+        end
+        -- Empty reads mean the helper is still waiting, not end-of-file.
+        coroutine.yield(0.01)
+      end
+      if #text > 0 then
+        dv.doc:text_input(table.concat(text))
+        core.redraw = true
+      end
+    end)
   end
 })
 
