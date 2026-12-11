@@ -2446,7 +2446,7 @@
       "id": "texcompile",
       "mod_version": "3",
       "path": "plugins/texcompile.lua",
-      "version": "0.2"
+      "version": "0.3"
     },
     {
       "description": "Base16 and Dayle Rees color schemes with a searchable picker, live adjustments, and standalone theme export",

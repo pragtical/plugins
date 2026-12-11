@@ -10,7 +10,9 @@ local keymap = require "core.keymap"
 --
 -- https://github.com/pragtical/console
 --
--- Before using this plugin add in your user's config file something like:
+-- By default, compilation uses latexmk with LuaLaTeX and previews use the
+-- system's default PDF viewer. The compiler must be installed and in PATH.
+-- Override these commands in your user's config file if needed:
 --
 -- config.plugins.texcompile = {
 --   latex_command = "pdflatex",
@@ -21,22 +23,25 @@ local keymap = require "core.keymap"
 --
 -- Options can be passed as part of the command for example like in:
 --
--- latex_command = "latex -pdf -pdflatex -c".
+-- latex_command = "latexmk -lualatex -interaction=nonstopmode".
+-- Do not use latexmk's -c option here: it cleans files instead of compiling.
 --
 -- On Windows, if the commands are not in your PATH, you may use the full path
 -- of the executable like, for example:
 --
 -- config.plugins.texcompile = {
 --   latex_command = [[C:\miktex\miktex\bin\x64\pdflatex.exe]],
---   view_command = [[C:\Program^ Files\SumatraPDF\SumatraPDF.exe]],
+--   view_command = [["C:\Program Files\SumatraPDF\SumatraPDF.exe"]],
 -- }
 --
--- Note that in the example we have used "^ " for spaces that appear in the path.
--- It is required on Windows for path or file names that contains space characters.
+-- Quote executable paths containing spaces. Commands may include arguments.
+-- Named documents are saved before compiling; save untitled documents first.
+
+local default_latex_command = "latexmk -lualatex -interaction=nonstopmode"
 
 config.plugins.texcompile = common.merge({
   enabled = true,
-  latex_command = "",
+  latex_command = default_latex_command,
   view_command = "",
   -- The config specification used by the settings gui
   config_spec = {
@@ -45,83 +50,97 @@ config.plugins.texcompile = common.merge({
       label = "Latex Compiler Command",
       description = "Name or path to the latex compiler command.",
       path = "latex_command",
-      type = "string"
+      type = "string",
+      default = default_latex_command
     },
     {
       label = "PDF Viewer Command",
-      description = "Name or path to the pdf viewer command.",
+      description = "PDF viewer command. Leave empty to use the system default.",
       path = "view_command",
-      type = "string"
+      type = "string",
+      default = ""
     }
   }
 }, config.plugins.texcompile)
 
 
+local function quote_argument(value)
+  if PLATFORM == "Windows" then
+    return '"' .. value .. '"'
+  end
+  return "'" .. value:gsub("'", "'\\''") .. "'"
+end
+
+
+local function get_tex_filename(dv)
+  local filename = dv.doc.abs_filename
+  if not filename then
+    core.warn("Save the TeX document before using texcompile.")
+    return
+  end
+  if not filename:match("%.[tT][eE][xX]$") then
+    core.warn("The current document is not a .tex file.")
+    return
+  end
+  return filename
+end
+
+
+local function show_pdf(texfile)
+  local pdffile = texfile:gsub("%.[tT][eE][xX]$", ".pdf")
+  local info = system.get_file_info(pdffile)
+  if not info or info.type ~= "file" then
+    core.warn("PDF file not found: %s", pdffile)
+    return
+  end
+  local pdfcmd = config.plugins.texcompile.view_command
+  core.log("Opening PDF preview for %s", pdffile)
+  if pdfcmd and pdfcmd ~= "" then
+    system.exec(string.format("%s %s", pdfcmd, quote_argument(pdffile)))
+  elseif common.open_in_system then
+    common.open_in_system(pdffile)
+  else
+    core.warn("No PDF viewer provided in config.")
+  end
+end
+
+
 command.add("core.docview!", {
   ["texcompile:tex-compile"] = function(dv)
-    -- The current (La)TeX file and path
-    local texname = dv:get_name()
-    local texpath = common.dirname(dv:get_filename())
-    local pdfname = texname:gsub("%.tex$", ".pdf")
-
-    -- LaTeX compiler as configured in config.plugins.texcompile
-    local texcmd = config.plugins.texcompile and config.plugins.texcompile.latex_command
-    local viewcmd = config.plugins.texcompile and config.plugins.texcompile.view_command
-
+    local texfile = get_tex_filename(dv)
+    if not texfile then return end
+    local texcmd = config.plugins.texcompile.latex_command
     if not texcmd or texcmd == "" then
-      core.log("No LaTeX compiler provided in config.")
-    else
-      core.log("LaTeX compiler is %s, compiling %s", texcmd, texname)
-
-      console.run {
-        command = string.format("%s %q", texcmd, texname),
-        cwd = texpath,
-        on_complete = function()
-          core.log("Tex compiling command terminated.")
-          if viewcmd and viewcmd ~= ""  then
-            system.exec(string.format("%q %q", viewcmd, pdfname))
-          elseif common.open_in_system then
-            common.open_in_system(pdfname)
-          else
-            core.log("No PDF viewer provided in config.")
-          end
-        end
-      }
+      core.warn("No LaTeX compiler provided in config.")
+      return
     end
+
+    if dv.doc:is_dirty() or dv.doc.new_file then
+      local ok, err = pcall(dv.doc.save, dv.doc)
+      if not ok then
+        core.error("Unable to save TeX document: %s", err)
+        return
+      end
+    end
+
+    core.log("LaTeX compiler is %s, compiling %s", texcmd, texfile)
+    console.run {
+      command = string.format("%s %s", texcmd, quote_argument("./" .. common.basename(texfile))),
+      cwd = common.dirname(texfile),
+      on_complete = function(code)
+        if code ~= 0 then
+          core.error("TeX compilation failed (exit code %s). See the console output.", tostring(code))
+          return
+        end
+        core.log("TeX compilation completed.")
+        show_pdf(texfile)
+      end
+    }
   end,
 
-  ["texcompile:show-pdf-preview"] = function(av)
-    -- User's home directory
-    local homedir = ""
-
-    if PLATFORM == "Windows" then
-        homedir = os.getenv("USERPROFILE")
-    else
-        homedir = os.getenv("HOME")
-    end
-
-    -- The current (La)TeX file
-    local texfile = av:get_filename()
-    texfile = string.gsub(texfile, '~', homedir)
-    -- Construct the PDF file name out of the (La)Tex filename
-    local pdffile = "\"" .. string.gsub(texfile, ".tex", ".pdf") .. "\""
-    -- PDF viewer - is there any provided by the environment
-    local pdfcmd = config.plugins.texcompile and config.plugins.texcompile.view_command
-
-    core.log("Opening pdf preview for \"%s\"", texfile)
-
-    if pdfcmd and pdfcmd ~= "" then
-      system.exec(string.format("%q %q", pdfcmd, pdffile))
-    elseif common.open_in_system then
-      common.open_in_system(pdffile)
-    else
-      core.log("No PDF viewer provided in config.")
-    end
-
-   -- core.add_thread(function()
-   --   coroutine.yield(5)
-   --   os.remove(htmlfile)
-   -- end)
+  ["texcompile:show-pdf-preview"] = function(dv)
+    local texfile = get_tex_filename(dv)
+    if texfile then show_pdf(texfile) end
   end
 })
 
