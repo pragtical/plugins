@@ -1941,8 +1941,8 @@
       "description": "Provides code completion (also known as IntelliSense) using the Language Server Protocol",
       "id": "lsp",
       "mod_version": "3.12.3",
-      "remote": "https://github.com/pragtical/lsp:289ee2158c8659c83bfacfbb0b457a7fe510b549",
-      "version": "0.18.1"
+      "remote": "https://github.com/pragtical/lsp:9937c0167cd805e6dde8eb038a50b5ddb0884830",
+      "version": "0.19.0"
     },
     {
       "description": "Automatic configuration/binary download for LSP completion for Bash with bash-language-server.",
