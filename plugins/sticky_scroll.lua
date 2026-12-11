@@ -22,6 +22,14 @@ local filetype_overrides = {
     local indent = string.match(doc.lines[line], "^#+() .+")
     return indent or math.huge
   end,
+  ["YAML"] = function(doc, line)
+    -- Top-level sequences may omit indentation beneath their mapping key.
+    if doc.lines[line]:match("^%-%s") then
+      local _, indent_size = doc:get_indent_info()
+      return indent_size
+    end
+    return SS.get_level_default(doc, line)
+  end,
   ["C"] = SS.get_level_ignore_open_bracket,
   ["C++"] = SS.get_level_ignore_open_bracket,
   ["C3"] = SS.get_level_ignore_open_bracket,
