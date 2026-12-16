@@ -99,8 +99,8 @@ local on_text_input = DocView.on_text_input
 function DocView:on_text_input(text)
   local mapping = config.plugins.autoinsert.map[text]
 
-  -- prevents plugin from operating on `CommandView`
-  if getmetatable(self) ~= DocView then
+  -- Let the editor handle ordinary input for all cursors in one call.
+  if getmetatable(self) ~= DocView or (not mapping and not is_closer(text)) then
     return on_text_input(self, text)
   end
 

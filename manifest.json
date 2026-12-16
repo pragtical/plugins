@@ -241,7 +241,7 @@
       "id": "autoinsert",
       "mod_version": "3.1",
       "path": "plugins/autoinsert.lua",
-      "version": "0.3"
+      "version": "0.3.1"
     },
     {
       "description": "Automatically saves files when they are changed",
