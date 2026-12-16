@@ -24,7 +24,7 @@ config.plugins.indentguide = common.merge({
     },
     {
       label = "Highlight Line",
-      description = "Toggle the highlight of the current indentation indicator lines.",
+      description = "Highlight the indentation guide for the active cursor.",
       path = "highlight",
       type = "toggle",
       default = true
@@ -105,9 +105,10 @@ end
 ---Computes the guide levels of every visible line from the codefold regions.
 ---A line gets a guide at level N only when a fold region with indent == N
 ---encloses it, and never at or past the column where the code of the line itself starts.
----@param self core.docview
+---@param docview core.docview
 ---@param regions table[] sorted by region.start
-local function update_scope_guides(docview, regions)
+---@param active_line? integer
+local function update_scope_guides(docview, regions, active_line)
   docview.indentguide_mode = "scope"
   docview.indentguide_levels = {}
   docview.indentguide_highlight = {}
@@ -135,12 +136,25 @@ local function update_scope_guides(docview, regions)
     return own[line]
   end
 
-  -- Collect the indent level of every fold region enclosing a visible line.
+  -- Find the active scope while collecting the visible guides. A scope
+  -- starting at the cursor takes precedence over an enclosing scope.
   local level_sets = {}
+  local starting, enclosing
   for _, region in ipairs(regions) do
     local start = region.start
-    if start >= maxline then break end
-    if region.stop >= minline then
+    -- Only look below the viewport if a nested scope could supersede a
+    -- visible one containing the cursor.
+    if start >= maxline and (not enclosing or start > active_line) then break end
+    if start == active_line then
+      if not starting or region.indent > starting.indent then
+        starting = region
+      end
+    elseif active_line and start < active_line and active_line <= region.stop then
+      if not enclosing or region.indent > enclosing.indent then
+        enclosing = region
+      end
+    end
+    if start < maxline and region.stop >= minline then
       local from = math.max(start + 1, minline)
       local to = math.min(region.stop, maxline)
       for line = from, to do
@@ -167,40 +181,19 @@ local function update_scope_guides(docview, regions)
   end
   docview.indentguide_levels = levels
 
-  if not config.plugins.indentguide.highlight then
-    return
-  end
-
-  for _, line in docview.doc:get_selections() do
-    if type(line) == "number" and line >= 1 and line <= line_count then
-      local starting, enclosing
-      for _, region in ipairs(regions) do
-        if region.start > line then break end
-        if region.start == line then
-          if not starting or region.indent > starting.indent then
-            starting = region
-          end
-        elseif line <= region.stop then
-          if not enclosing or region.indent > enclosing.indent then
-            enclosing = region
-          end
-        end
-      end
-      local region = starting or enclosing
-      if region then
-        local from = math.max(region.start + 1, minline)
-        local to = math.min(region.stop, maxline)
-        for l = from, to do
-          if visible[l] then
-            docview.indentguide_highlight[l] = region.indent
-          end
-        end
+  local region = starting or enclosing
+  if region then
+    local from = math.max(region.start + 1, minline)
+    local to = math.min(region.stop, maxline)
+    for line = from, to do
+      if visible[line] then
+        docview.indentguide_highlight[line] = region.indent
       end
     end
   end
 end
 
-local function update_classic_guides(self)
+local function update_classic_guides(self, active_line)
   self.indentguide_mode = "classic"
   self.indentguide_levels = {}
   self.indentguide_highlight = {}
@@ -223,63 +216,43 @@ local function update_classic_guides(self)
     end
   end
 
-  if not config.plugins.indentguide.highlight then
+  if not active_line then return end
+
+  local offset = self:offset_from_position(active_line, 1)
+  local max_distance = config.plugins.indentguide.highlight_distance
+  if not offset or minline - offset >= max_distance
+    or offset - maxline >= max_distance then
     return
   end
 
-  local max_distance = config.plugins.indentguide.highlight_distance
-
   local _, indent_size = self.doc:get_indent_info()
-  for _, line in self.doc:get_selections() do
-    local offset = self:offset_from_position(line, 1)
-    if
-      offset
-      and
-      (offset > minline or minline - offset < max_distance)
-      and
-      (offset < maxline or offset - maxline < max_distance)
-    then
-      local lvl = get_indent(line)
-      local top, bottom
+  local lvl = get_indent(active_line)
+  local below = get_indent(active_line + 1)
+  local above = get_indent(active_line - 1)
+  local top = below > lvl and below <= lvl + indent_size
+  local bottom = not top and above > lvl and above <= lvl + indent_size
+  if top then
+    lvl = below
+  elseif bottom then
+    lvl = above
+  end
 
-      if not self.indentguide_indent_active[line]
-      or self.indentguide_indent_active[line] > lvl then
+  self.indentguide_indent_active[active_line] = lvl
+  local stop_lvl = math.max(0, lvl - indent_size)
 
-        -- check if we're the header or the footer of a block
-        if get_indent(line + 1) > lvl and get_indent(line + 1) <= lvl + indent_size then
-          top = true
-          lvl = get_indent(line + 1)
-        elseif get_indent(line - 1) > lvl and get_indent(line - 1) <= lvl + indent_size then
-          bottom = true
-          lvl = get_indent(line - 1)
-        end
-
-        self.indentguide_indent_active[line] = lvl
-        local stop_lvl = math.max(0, lvl - indent_size)
-
-        -- check if the visible lines before the current are part of the block
-        local offset_i = offset - 1
-        if offset_i >= minline and not top then
-          repeat
-            local i = self:position_from_offset(offset_i)
-            if not i then break end
-            if get_indent(i) <= stop_lvl then break end
-            self.indentguide_indent_active[i] = lvl
-            offset_i = offset_i - 1
-          until offset_i < minline
-        end
-        -- check if the visible lines after the current are part of the block
-        offset_i = offset + 1
-        if offset_i <= maxline and not bottom then
-          repeat
-            local i = self:position_from_offset(offset_i)
-            if not i then break end
-            if get_indent(i) <= stop_lvl then break end
-            self.indentguide_indent_active[i] = lvl
-            offset_i = offset_i + 1
-          until offset_i > maxline
-        end
-      end
+  -- Extend the highlight to the beginning and end of the block.
+  if not top then
+    for row = offset - 1, minline, -1 do
+      local line = self:position_from_offset(row)
+      if not line or get_indent(line) <= stop_lvl then break end
+      self.indentguide_indent_active[line] = lvl
+    end
+  end
+  if not bottom then
+    for row = offset + 1, maxline do
+      local line = self:position_from_offset(row)
+      if not line or get_indent(line) <= stop_lvl then break end
+      self.indentguide_indent_active[line] = lvl
     end
   end
 end
@@ -292,11 +265,15 @@ function DocView:update()
     return
   end
 
+  local active_line
+  if config.plugins.indentguide.highlight then
+    active_line = self.doc:get_selection()
+  end
   local regions = get_codefold_regions(self)
   if regions then
-    update_scope_guides(self, regions)
+    update_scope_guides(self, regions, active_line)
   else
-    update_classic_guides(self)
+    update_classic_guides(self, active_line)
   end
 end
 
