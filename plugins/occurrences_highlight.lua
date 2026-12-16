@@ -6,7 +6,6 @@
 
 local core = require "core"
 local config = require "core.config"
-local style = require "core.style"
 local command = require "core.command"
 local common = require "core.common"
 local DocView = require "core.docview"
@@ -163,7 +162,7 @@ local function search_occurrences(doc, target)
   local is_case = opts.case_sensitive
   local is_whole = opts.match_whole_word
   local needle = is_case and target or target:lower()
-  local results = {}
+  local results, lines = {}, {}
 
   for i, line_text in ipairs(doc.lines) do
     local haystack = is_case and line_text or line_text:lower()
@@ -183,7 +182,10 @@ local function search_occurrences(doc, target)
       end
 
       if valid then
-        results[i] = results[i] or {}
+        if not results[i] then
+          results[i] = {}
+          lines[#lines + 1] = i
+        end
         table.insert(results[i], { col1 = s, col2 = e + 1 })
       end
 
@@ -191,10 +193,10 @@ local function search_occurrences(doc, target)
     end
   end
 
-  return results
+  return results, lines
 end
 
--- Cache search results per render frame to keep rendering ultra-fast
+-- Share the search between text highlights and scrollbar markers.
 local function get_occurrences_cached(dv)
   if not opts.enabled or not dv.doc then return nil end
 
@@ -209,11 +211,11 @@ local function get_occurrences_cached(dv)
      and dv.occurrences_cache.col1 == col1
      and dv.occurrences_cache.line2 == line2
      and dv.occurrences_cache.col2 == col2 then
-    return dv.occurrences_cache.results
+    return dv.occurrences_cache.results, dv.occurrences_cache
   end
 
   local target = get_target_string(doc)
-  local results = search_occurrences(doc, target)
+  local results, lines = search_occurrences(doc, target)
 
   dv.occurrences_cache = {
     doc = doc,
@@ -222,10 +224,11 @@ local function get_occurrences_cached(dv)
     col1 = col1,
     line2 = line2,
     col2 = col2,
-    results = results
+    results = results,
+    lines = lines
   }
 
-  return results
+  return results, dv.occurrences_cache
 end
 
 -- 1. Draw text inline highlights
@@ -254,42 +257,70 @@ function DocView:draw_line_body(line, x, y)
   end)
 end
 
--- 2. Draw scrollbar indicators/markers on the scrollbar track
-local draw = DocView.draw
-
-function DocView:draw()
-  if draw then
-    draw(self)
+-- 2. Draw matching lines on the scrollbar or minimap.
+-- Cache runs of matches that touch on this track. Only uniform-height
+-- documents can safely combine lines with gaps smaller than a pixel.
+local function marker_ranges(view, scrollbar, cache)
+  local step = 1
+  if scrollbar.marker_scale and view:get_visual_lines().identity
+    and not view.diff_view_parent then
+    step = math.max(1, math.floor(1 / (scrollbar.marker_scale * view:get_line_height())))
   end
+  if step ~= cache.step then
+    local ranges = {}
+    for _, line in ipairs(cache.lines) do
+      if #ranges > 0 and line - ranges[#ranges] <= step then
+        ranges[#ranges] = line
+      else
+        ranges[#ranges + 1], ranges[#ranges + 2] = line, line
+      end
+    end
+    cache.step, cache.ranges = step, ranges
+  end
+  return cache.ranges
+end
 
-  core.try(function()
-    if not opts.enabled or not opts.show_scrollbar_markers or not self.doc then return end
-
-    local matches = get_occurrences_cached(self)
-    if not matches or next(matches) == nil then return end
-
-    local total_lines = #self.doc.lines
-    if total_lines <= 0 then return end
+if DocView.draw_line_marker then
+  local draw_markers = DocView.draw_scrollbar_markers
+  function DocView:draw_scrollbar_markers(scrollbar)
+    if scrollbar.direction == "v" and opts.enabled and opts.show_scrollbar_markers then
+      local results, cache = get_occurrences_cached(self)
+      if results then
+        local ranges = marker_ranges(self, scrollbar, cache)
+        local first = scrollbar.marker_first_line or 1
+        local last = scrollbar.marker_last_line or #self.doc.lines
+        for i = 1, #ranges, 2 do
+          if ranges[i] > last then break end
+          if ranges[i + 1] >= first then
+            self:draw_line_marker(scrollbar, ranges[i], opts.marker_colour, ranges[i + 1])
+          end
+        end
+      end
+    end
+    draw_markers(self, scrollbar)
+  end
+else
+  -- Backward compatibility with Pragtical before the scrollbar marker API.
+  -- Remove this branch once all supported versions have DocView:draw_line_marker().
+  local style = require "core.style"
+  local draw_scrollbar = DocView.draw_scrollbar
+  function DocView:draw_scrollbar()
+    draw_scrollbar(self)
+    if not opts.enabled or not opts.show_scrollbar_markers then return end
+    local results, cache = get_occurrences_cached(self)
+    if not results then return end
 
     local lh = self:get_line_height()
-    local total_h = self.get_scrollable_size and self:get_scrollable_size() or (total_lines * lh)
-    if total_h <= 0 then total_h = total_lines * lh end
-
-    local view_h = self.size.y
-    local view_y = self.position.y
-    local sb_w = (style and style.scrollbar_size) or 10
-    local sb_x = self.position.x + self.size.x - sb_w
-    local marker_h = 3
-    local marker_colour = opts.marker_colour or { 255, 170, 40, 230 }
-
-    for line_num, _ in pairs(matches) do
-      local line_y = (line_num - 1) * lh
-      local ratio = line_y / total_h
-      local my = view_y + math.floor(ratio * (view_h - marker_h))
-
-      renderer.draw_rect(sb_x, my, sb_w, marker_h, marker_colour)
+    local total = self:get_scrollable_size()
+    if total <= 0 then total = #self.doc.lines * lh end
+    local width, height = style.scrollbar_size, 3
+    local x = self.position.x + self.size.x - width
+    for _, line in ipairs(cache.lines) do
+      local ratio = (line - 1) * lh / total
+      local y = self.position.y + math.floor(ratio * (self.size.y - height))
+      renderer.draw_rect(x, y, width, height, opts.marker_colour)
     end
-  end)
+  end
 end
 
 -- Register command palette options

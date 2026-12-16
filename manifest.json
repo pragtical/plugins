@@ -2198,7 +2198,7 @@
       "id": "occurrences_highlight",
       "mod_version": "3",
       "path": "plugins/occurrences_highlight.lua",
-      "version": "1.0"
+      "version": "1.1.0"
     },
     {
       "description": "Change the opaqueness/transparency of `pragtical` using shift+alt+mousewheel or a command.",
