@@ -150,18 +150,14 @@ config.plugins.minimap = common.merge({
       description = "Background color of selected text.",
       path = "selection_color",
       type = "color",
-      default = string.format("#%02X%02X%02X%02X",
-        style.dim[1], style.dim[2], style.dim[3], style.dim[4]
-      )
+      get_value = function(value) return value or style.selection end
     },
     {
       label = "Caret Color",
       description = "Background color of active line.",
       path = "caret_color",
       type = "color",
-      default = string.format("#%02X%02X%02X%02X",
-        style.caret[1], style.caret[2], style.caret[3], style.caret[4]
-      )
+      get_value = function(value) return value or style.caret end
     },
     {
       label = "Highlight Alignment",
@@ -310,6 +306,7 @@ function MiniMap:new(dv, original_v_scrollbar)
   self.original_force_status = original_v_scrollbar.force_status
   self.original_expanded_size = original_v_scrollbar.expanded_size
   self.original_expanded_margin = original_v_scrollbar.expanded_margin
+  self.original_minimum_thumb_size = original_v_scrollbar.minimum_thumb_size
   self.dv = dv
   self.enabled = nil
   self.was_enabled = true
@@ -328,6 +325,7 @@ function MiniMap:swap_to_status()
     self.force_status = self.original_force_status
     self.expanded_size = self.original_expanded_size
     self.expanded_margin = self.original_expanded_margin
+    self.minimum_thumb_size = self.original_minimum_thumb_size
     self.was_enabled = false
   end
 end
@@ -346,9 +344,10 @@ function MiniMap:update()
 end
 
 
-function MiniMap:line_highlight_color(line_index, docview)
-  -- other plugins can override this, and return a color
-end
+-- Backward compatibility with plugins such as gitdiff_highlight. Remove
+-- this hook and its call in draw() once they use the scrollbar marker API.
+local function no_highlight() end
+MiniMap.line_highlight_color = no_highlight
 
 
 function MiniMap:is_minimap_enabled()
@@ -365,16 +364,32 @@ function MiniMap:is_minimap_enabled()
 end
 
 
+local function get_diff_layout(dv)
+  local diff = dv.diff_view_parent
+  -- Backward compatibility with Pragtical 3.11 and 3.12. Remove the
+  -- method check once the minimum version provides aligned diff rows.
+  if diff and diff.get_aligned_layout then
+    return diff:get_aligned_layout()
+  end
+end
+
+
+local function content_rows(dv)
+  local layout = get_diff_layout(dv)
+  return layout and layout.total_rows or dv:visual_line_count()
+end
+
+
 function MiniMap:_on_mouse_pressed_normal(button, x, y, clicks)
   local overlaps = self:_overlaps_normal(x, y)
   local percent = MiniMap.super._on_mouse_pressed_normal(self, button, x, y, clicks)
-  if overlaps == "track" then
+  if overlaps == "track" and self:is_minimap_enabled() then
     -- We need to adjust the percentage to scroll to the line in the minimap
     -- that was "clicked"
     local minimap_row, _ = self:get_minimap_lines()
     local _, track_y, _, _ = self:_get_track_rect_normal()
     local row = math.floor(minimap_row + (y - track_y) / line_spacing)
-    row = common.clamp(row, 1, self.dv:visual_line_count())
+    row = common.clamp(row, 1, content_rows(self.dv))
     local _, oy = self.dv:get_content_offset()
     local row_y = oy + style.padding.y + (row - 1) * self.dv:get_line_height()
     local nr = self.normal_rect
@@ -400,7 +415,7 @@ function MiniMap:get_minimap_lines()
   local minline = get_visible_minrow(self.dv)
   local top_lines = (thumb_y - track_y) / line_spacing
   local lines_start, offset = math.modf(minline - top_lines)
-  local visual_count = self.dv:visual_line_count()
+  local visual_count = content_rows(self.dv)
   if lines_start <= 1 and nlines >= visual_count then
     offset = 0
   end
@@ -412,19 +427,39 @@ function MiniMap:set_size(x, y, w, h, scrollable)
   if not self:is_minimap_enabled() then return MiniMap.super.set_size(self, x, y, w, h, scrollable) end
   -- If possible, use the size needed to only manage the visible minimap lines.
   -- This allows us to let Scrollbar manage the thumb.
-  h = math.min(h, line_spacing * self.dv:visual_line_count())
+  h = math.min(h, line_spacing * content_rows(self.dv))
   MiniMap.super.set_size(self, x, y, w, h, scrollable)
 end
 
 
-function MiniMap:draw()
-  if not self:is_minimap_enabled() then return MiniMap.super.draw(self) end
+function MiniMap:draw_marker(start_offset, end_offset, color, kind)
+  if not self.marker_origin then
+    return MiniMap.super.draw_marker(self, start_offset, end_offset, color, kind)
+  end
+
+  local span = (end_offset - start_offset) * self.marker_scale
+  local h = math.max(line_spacing, span)
+  local y = self.marker_origin + start_offset * self.marker_scale - (h - span) / 2
+  if y + h <= self.rect.y or y >= self.rect.y + self.rect.h then return end
+
+  local opts = config.plugins.minimap
+  local x, _, w = self:get_track_rect()
+  if kind == "caret" then
+    color = opts.caret_color or color
+  elseif kind == "selection" then
+    color = opts.selection_color or color
+  else
+    x, w = self.highlight_x, self.highlight_width
+  end
+  renderer.draw_rect(x, y, w, h, color)
+end
+
+
+function MiniMap:draw(view)
+  if not self:is_minimap_enabled() then return MiniMap.super.draw(self, view) end
   local dv = self.dv
   local x, y, w, h = self:get_track_rect()
-
-  local highlight = dv.hovered_scrollbar or dv.dragging_scrollbar
-  local visual_color = highlight and style.scrollbar2 or style.scrollbar
-
+  if w <= 0 or h <= 0 then return end
 
   if config.plugins.minimap.draw_background then
     renderer.draw_rect(x, y, w, self.dv.size.y, style.minimap_background or style.background)
@@ -433,31 +468,59 @@ function MiniMap:draw()
 
   local minimap_lines_start, minimap_lines_count, y_offset = self:get_minimap_lines()
   local line_selection_offset = line_spacing - char_height
-  y = y - y_offset + line_selection_offset
-
+  local visual_line_count = dv:visual_line_count()
+  local first = minimap_lines_start
+  local layout = get_diff_layout(dv)
+  local side
+  if layout then
+    -- Keep blank alignment rows in the miniature at the same positions as
+    -- the diff markers. Resolve only the first row, then walk the text rows.
+    side = dv == dv.diff_view_parent.doc_view_a and layout.a or layout.b
+    local ox, oy = dv:get_content_offset()
+    local line, col = dv:resolve_screen_position(ox,
+      oy + style.padding.y + (first - 1) * layout.line_height)
+    first = dv:visual_row_from_position(line, col)
+  end
+  local last = math.min(first + minimap_lines_count - 1, visual_line_count)
   core.push_clip_rect(x, y, w, h)
 
-  -- highlight the selected lines, and the line with the caret on it
-  local selection_color = config.plugins.minimap.selection_color or style.dim
-  local caret_color = config.plugins.minimap.caret_color or style.caret
-
-  for _, line1, col1, line2, col2 in dv.doc:get_selections() do
-    local row1 = dv:visual_row_from_position(line1, col1)
-    local row2 = dv:visual_row_from_position(line2, col2)
-    local selection1_y = y + (row1 - minimap_lines_start) * line_spacing - line_selection_offset
-    local selection2_y = y + (row2 - minimap_lines_start) * line_spacing - line_selection_offset
-    local selection_min_y = math.min(selection1_y, selection2_y)
-    local selection_h = math.abs(selection2_y - selection1_y) + 1 + line_selection_offset
-    renderer.draw_rect(x, selection_min_y, w, selection_h, selection_color)
-    renderer.draw_rect(x, selection1_y, w, line_spacing + line_selection_offset, caret_color)
+  local opts = config.plugins.minimap
+  self.highlight_width = math.min(opts.highlight_width, w)
+  self.highlight_x = opts.highlight_align == "left" and x or x + w - self.highlight_width
+  if DocView.draw_line_marker then
+    self.marker_scale = line_spacing / dv:get_line_height()
+    self.marker_origin = y - y_offset - (minimap_lines_start - 1) * line_spacing
+      - style.padding.y * self.marker_scale
+    -- Bound the work for providers with many markers outside this window.
+    self.marker_first_line = dv:visual_position_from_row(first)
+    self.marker_last_line = dv:visual_position_from_row(last)
+    dv:draw_scrollbar_markers(self)
+    self.marker_first_line, self.marker_last_line = nil, nil
+    self.marker_origin, self.marker_scale = nil, nil
+  else
+    -- Backward compatibility with Pragtical before the scrollbar marker API.
+    -- Remove this branch once all supported versions have DocView:draw_line_marker().
+    local function row_y(line, col)
+      local row = dv:visual_row_from_position(line, col)
+      if side and side.starts[line] then
+        row = side.starts[line] + row - side.native_starts[line] + 1
+      end
+      return y - y_offset + (row - minimap_lines_start) * line_spacing
+    end
+    for _, l1, c1, l2, c2 in dv.doc:get_selections() do
+      local caret, anchor = row_y(l1, c1), row_y(l2, c2)
+      local height = math.abs(caret - anchor) + 1 + line_selection_offset
+      renderer.draw_rect(x, math.min(caret, anchor), w, height,
+        opts.selection_color or style.selection)
+      renderer.draw_rect(x, caret, w, line_spacing + line_selection_offset,
+        opts.caret_color or style.caret)
+    end
   end
 
-  local highlight_align = config.plugins.minimap.highlight_align
-  local highlight_width = config.plugins.minimap.highlight_width
-  local gutter_width = config.plugins.minimap.gutter_width
+  local gutter_width = opts.gutter_width
 
   -- time to draw the actual code, setup some local vars that are used in both highlighted and plain rendering.
-  local line_y = y
+  local line_y = y - y_offset + line_selection_offset
 
   -- when not using syntax highlighted rendering, just use the normal color but dim it 50%.
   local color = style.syntax["normal"]
@@ -508,23 +571,6 @@ function MiniMap:draw()
     last_batch_end = batch_start
     batch_width = 0
   end
-
-  local highlight_x
-  if highlight_align == 'left' then
-    highlight_x = x
-  else
-    highlight_x = x + w - highlight_width
-  end
-  local function render_highlight(line, line_y)
-    if not self.dv:is_line_visible(line) then return end
-    local highlight_color = self:line_highlight_color(line, self.dv)
-    if highlight_color then
-      renderer.draw_rect(highlight_x, line_y - line_selection_offset,
-                         highlight_width, line_spacing + line_selection_offset, highlight_color)
-    end
-  end
-
-  local endidx = math.min(minimap_lines_start + minimap_lines_count - 1, self.dv:visual_line_count())
 
   if not highlighter_cache[dv.doc.highlighter] then
     highlighter_cache[dv.doc.highlighter] = {}
@@ -595,9 +641,14 @@ function MiniMap:draw()
   end
 
   -- per visual row
-  local visual_line_count = dv:visual_line_count()
-  for idx = minimap_lines_start, endidx do
+  for idx = first, last do
     local line, start_col = dv:visual_position_from_row(idx)
+    if side then
+      local row = side.starts[line] + idx - side.native_starts[line]
+      line_y = y - y_offset + line_selection_offset
+        + (row + 1 - minimap_lines_start) * line_spacing
+      if line_y >= y + h then break end
+    end
     local end_col
     if idx < visual_line_count then
       local next_line, next_col = dv:visual_position_from_row(idx + 1)
@@ -611,7 +662,13 @@ function MiniMap:draw()
     batch_width = 0
     last_batch_end = -1
 
-    render_highlight(line, line_y)
+    if self.line_highlight_color ~= no_highlight then
+      local highlight = self:line_highlight_color(line, dv)
+      if highlight then
+        renderer.draw_rect(self.highlight_x, line_y - line_selection_offset,
+          self.highlight_width, line_spacing, highlight)
+      end
+    end
     local cache
     if start_col == 1 and not end_col then
       cache = highlighter_cache[dv.doc.highlighter][line]
