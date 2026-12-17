@@ -530,7 +530,8 @@ function MiniMap:draw(view)
   local batch_width = 0
   local batch_start = x
   local last_batch_end = -1
-  local minimap_cutoff_x = config.plugins.minimap.width * SCALE
+  -- Cached lines must still fill the track when it expands.
+  local minimap_cutoff_x = math.max(opts.width, w)
   local batch_syntax_type = nil
   local function flush_batch(type, cache)
     if batch_width > 0 then
@@ -576,11 +577,18 @@ function MiniMap:draw(view)
     highlighter_cache[dv.doc.highlighter] = {}
   end
 
+  -- Wrapped rows share one token stream. Keep our place for this draw only,
+  -- since the highlighter can replace the tokens between frames.
+  local token_line, tokens, token_index, token_col
   local function build_cache(line, start_col, end_col)
+    if line ~= token_line or start_col < token_col then
+      tokens = dv.doc.highlighter:get_line(line).tokens
+      token_line, token_index, token_col = line, 1, 1
+    end
     local cache = {}
-    -- per token
-    local col = 1
-    for _, type, text in dv.doc.highlighter:each_token(line) do
+    local col = token_col
+    for i = token_index, #tokens, 2 do
+      local type, text = tokens[i], tokens[i + 1]
       local text_len = #text
       local token_start = col
       local token_end = col + text_len
@@ -633,7 +641,9 @@ function MiniMap:draw(view)
           end
         end
       end
-      if end_col and token_start >= end_col then
+      if (end_col and token_end >= end_col) or batch_start >= minimap_cutoff_x then
+        -- The next row may start inside this token.
+        token_index, token_col = i, token_start
         break
       end
     end
