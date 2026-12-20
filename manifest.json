@@ -2304,8 +2304,8 @@
       "id": "scm",
       "mod_version": "3.14.0",
       "name": "Source Control Management",
-      "remote": "https://github.com/pragtical/scm:44b29cd7a480757488be1721d2efcd5b3a2c4418",
-      "version": "0.11.0"
+      "remote": "https://github.com/pragtical/scm:517d7efea68ee2ac5a4f6f2fbcb6074616a1e6af",
+      "version": "0.11.1"
     },
     {
       "description": "Select a color theme, like VScode, Sublime Text.(plugin saves changes)",
