@@ -2,92 +2,124 @@
 -- Author: Rohan Vashisht: https://github.com/rohanvashisht1234/
 local syntax = require "core.syntax"
 
-local expression = { patterns = {}, symbols = {} }
-local string_contents = {
-  patterns = {
-    { pattern = "\\.", type = "character.special" },
-    { pattern = { "{", "}" }, type = "keyword2", syntax = expression },
-    { pattern = "[^\"{\\]+", type = "string" },
-    { pattern = ".", type = "string" },
-  },
-  symbols = {},
-}
+local expression = {}
+
+-- Double quotes end at a newline. Backticks allow multiline interpolation.
+local function string_contents(text)
+  return {
+    patterns = {
+      { pattern = "\\[^\n]", type = "character.special" },
+      { pattern = { "{", "}" }, type = "keyword2", syntax = expression },
+      { pattern = text, type = "string" },
+      { pattern = ".", type = "string" },
+    },
+    symbols = {},
+  }
+end
 
 local definition = {
-    name = "Buzz",                                                                           -- tested ok
-    files = { "%.buzz$" },                                                                   -- tested ok
-    comment = "|",                                                                           -- tested ok
-    patterns = {
-        { pattern = { '"', '"', '\\' }, type = "string", syntax = string_contents },
-        { pattern = { "{", "}" }, type = "normal", syntax = expression },
-        { pattern = "|.*",                      type = "comment" },                          -- tested ok
-        { pattern = "[!%-/*?:=><]",             type = "operator" },                         -- tested ok
-        { pattern = "[%a_][%w_]*%f[(]",         type = "function" },                         -- tested ok
-        { pattern = "const()%s+()[%a_][%w_]*",  type = { "keyword", "normal", "literal" } }, -- tested ok
-        { pattern = "object()%s+()[%a_][%w_]*", type = { "keyword", "normal", "literal" } }, -- tested ok
-        { pattern = "var()%s+()[%a_][%w_]*",    type = { "keyword", "normal", "literal" } }, -- tested ok
-        { regex = "-?(?:\\d[\\d_]*\\.(?!\\.)[\\d_]*|\\.\\d[\\d_]*|\\d[\\d_]*)(?:[eE][+-]?\\d[\\d_]*)?",
-          type = "number"
-        },                           -- tested ok
-        { pattern = "-?%.?%d+",                 type = "number" },                           -- tested ok
-        { pattern = "[%a_][%w_]*",              type = "normal" },                           -- tested ok
+  name = "Buzz",
+  files = { "%.buzz$" },
+  headers = "^#![^\n]*[/ ]buzz%f[^%w_]",
+  comment = "//",
+  patterns = {
+    { pattern = "^#!.*", type = "comment" },
+    { pattern = "//.*", type = "comment" },
+
+    -- Patterns and quoted identifiers do not interpolate expressions.
+    { pattern = { '%$"', '["\n]', '\\' }, type = "string" },
+    { pattern = { '@"', '["\n]', '\\' }, type = "symbol" },
+    { pattern = "'\\[^\n]'", type = "number" },
+    { pattern = "'[^\n]'", type = "number" },
+    {
+      pattern = { '"', '["\n]', '\\' },
+      type = "string",
+      syntax = string_contents('[^"{\\\n]+'),
     },
-    symbols = {
-        ["fun"]       = "keyword",
-        ["int"]       = "keyword",
-        ["str"]       = "keyword",
-        ["bool"]      = "keyword",  -- tested ok
-        ["ud"]        = "keyword",  -- tested ok
-        ["float"]     = "keyword",  -- tested ok
-        ["zdef"]      = "keyword",  -- tested ok
-        ["resolve"]   = "keyword",  -- tested ok
-        ["yield"]     = "keyword",  -- tested ok
-        ["resume"]    = "keyword",  -- tested ok
-        ["export"]    = "keyword",  -- tested ok
-        ["void"]      = "keyword",  -- tested ok
-        ["protocol"]  = "keyword",  -- tested ok
-        ["do"]        = "keyword",  -- tested ok
-        ["enum"]      = "keyword",  -- tested ok
-        ["test"]      = "keyword",  -- tested ok
-        ["extern"]    = "keyword",  -- tested ok
-        ["object"]    = "keyword",  -- tested ok
-        ["foreach"]   = "keyword",  -- tested ok
-        ["is"]        = "keyword",  -- tested ok
-        ["return"]    = "keyword",  -- tested ok
-        ["continue"]  = "keyword",  -- tested ok
-        ["for"]       = "keyword",  -- tested ok
-        ["lambda"]    = "keyword",  -- tested ok
-        ["try"]       = "keyword",  -- tested ok
-        ["fun"]       = "keyword",  -- tested ok
-        ["type"]      = "keyword",  -- tested ok
-        ["while"]     = "keyword",  -- tested ok
-        ["and"]       = "keyword",  -- tested ok
-        ["global"]    = "keyword",  -- tested ok
-        ["not"]       = "keyword2", -- tested ok
-        ["any"]       = "keyword",  -- tested ok
-        ["as"]        = "keyword",  -- tested ok
-        ["if"]        = "keyword",  -- tested ok
-        ["or"]        = "keyword",  -- tested ok
-        ["else"]      = "keyword",  -- tested ok
-        ["match"]     = "keyword",  -- tested ok
-        ["pat"]       = "keyword",  -- tested ok
-        ["import"]    = "keyword",  -- tested ok
-        ["str"]       = "keyword",  -- tested ok
-        ["var"]       = "keyword",  -- tested ok
-        ["catch"]     = "keyword",  -- tested ok
-        ["typeof"]    = "keyword",  -- tested ok
-        ["int"]       = "keyword",  -- tested ok
-        ["const"]     = "keyword",  -- tested ok
-        ["namespace"] = "keyword",  -- tested ok
-        ["this"]      = "keyword2", -- tested ok
-        ["null"]      = "literal",  -- tested ok
-        ["true"]      = "literal",  -- tested ok
-        ["false"]     = "literal",  -- tested ok
-        ["in"]        = "literal",  -- tested ok
-        ["static"]    = "keyword2", -- tested ok
-        ["std"]       = "keyword2", -- tested ok
-        ["io"]        = "keyword2", -- tested ok
-    }
+    {
+      pattern = { "`", "`", "\\" },
+      type = "string",
+      syntax = string_contents("[^`{\\]+"),
+    },
+    { pattern = { "{", "}" }, type = "normal", syntax = expression },
+
+    { pattern = "0x%x[%x_]*", type = "number" },
+    { pattern = "0b[01][01_]*", type = "number" },
+    { pattern = "%d[%d_]*%.%d[%d_]*", type = "number" },
+    { pattern = "%d[%d_]*", type = "number" },
+    { pattern = "as[?!]", type = "keyword" },
+    { pattern = "[!+%-/*%%?:=><|&~^.\\]", type = "operator" },
+
+    { pattern = "fun()%s+()[%a_][%w_]*", type = { "keyword", "normal", "function" } },
+    { pattern = "final()%s+()[%a_][%w_]*", type = { "keyword", "normal", "literal" } },
+    { pattern = "var()%s+()[%a_][%w_]*", type = { "keyword", "normal", "literal" } },
+    { pattern = "object()%s+()[%a_][%w_]*", type = { "keyword", "normal", "literal" } },
+    { pattern = "enum()%s+()[%a_][%w_]*", type = { "keyword", "normal", "literal" } },
+    { pattern = "protocol()%s+()[%a_][%w_]*", type = { "keyword", "normal", "literal" } },
+    { pattern = "[%a_][%w_]*%f[(]", type = "function" },
+    { pattern = "[%a_][%w_]*", type = "normal" },
+  },
+  symbols = {
+    ["Function"] = "keyword",
+    ["and"] = "keyword",
+    ["any"] = "keyword",
+    ["as"] = "keyword",
+    ["bool"] = "keyword",
+    ["break"] = "keyword",
+    ["catch"] = "keyword",
+    ["continue"] = "keyword",
+    ["do"] = "keyword",
+    ["double"] = "keyword",
+    ["else"] = "keyword",
+    ["enum"] = "keyword",
+    ["export"] = "keyword",
+    ["extern"] = "keyword",
+    ["fib"] = "keyword",
+    ["final"] = "keyword",
+    ["for"] = "keyword",
+    ["foreach"] = "keyword",
+    ["from"] = "keyword",
+    ["fun"] = "keyword",
+    ["if"] = "keyword",
+    ["import"] = "keyword",
+    ["in"] = "keyword",
+    ["int"] = "keyword",
+    ["is"] = "keyword",
+    ["match"] = "keyword",
+    ["mut"] = "keyword",
+    ["namespace"] = "keyword",
+    ["obj"] = "keyword",
+    ["object"] = "keyword",
+    ["or"] = "keyword",
+    ["out"] = "keyword",
+    ["pat"] = "keyword",
+    ["protocol"] = "keyword",
+    ["resolve"] = "keyword",
+    ["resume"] = "keyword",
+    ["return"] = "keyword",
+    ["rg"] = "keyword",
+    ["static"] = "keyword2",
+    ["str"] = "keyword",
+    ["test"] = "keyword",
+    ["throw"] = "keyword",
+    ["try"] = "keyword",
+    ["type"] = "keyword",
+    ["typeof"] = "keyword",
+    ["ud"] = "keyword",
+    ["uint"] = "keyword",
+    ["until"] = "keyword",
+    ["var"] = "keyword",
+    ["void"] = "keyword",
+    ["while"] = "keyword",
+    ["yield"] = "keyword",
+    ["zdef"] = "keyword",
+    ["this"] = "keyword2",
+    ["std"] = "keyword2",
+    ["io"] = "keyword2",
+    ["false"] = "literal",
+    ["null"] = "literal",
+    ["true"] = "literal",
+  },
 }
 
 expression.patterns, expression.symbols = definition.patterns, definition.symbols
