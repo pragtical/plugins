@@ -849,7 +849,7 @@
       "tags": [
         "language"
       ],
-      "version": "0.5"
+      "version": "0.6"
     },
     {
       "description": "Syntax for the modifications to [fe](https://github.com/rxi/fe/) used in [cel7](https://rxi.itch.io/cel7)",
