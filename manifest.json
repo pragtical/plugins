@@ -2429,6 +2429,13 @@
       "version": "2.0"
     },
     {
+      "description": "Switches between two last used themes (colors).",
+      "id": "theme_switcher",
+      "mod_version": "3.16",
+      "path": "plugins/theme_switcher.lua",
+      "version": "0.1"
+    },
+    {
       "description": "Allows you to play tetris directly in the editor.",
       "id": "tetris",
       "mod_version": "3",
