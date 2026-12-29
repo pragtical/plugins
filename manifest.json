@@ -225,8 +225,8 @@
       "id": "assistant",
       "mod_version": "3.15.0",
       "name": "Assistant",
-      "remote": "https://github.com/pragtical/assistant:779ef382bceee55460d92392e33c209bc80af5d3",
-      "version": "0.2.3"
+      "remote": "https://github.com/pragtical/assistant:c506ff2de647bd0f7847197172a5abaca994addc",
+      "version": "0.2.4"
     },
     {
       "description": "Audio spectrum overlay and classic visualizer effects for built-in audio API.",
