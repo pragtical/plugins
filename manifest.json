@@ -2139,9 +2139,9 @@
       "id": "modal",
       "mod_version": "3",
       "name": "modal",
-      "remote": "https://github.com/pragtical/modal:af6cbcd82f57d553c116dbcac8c27f320fefa85e",
+      "remote": "https://github.com/pragtical/modal:77f1ed86683e3b5d10384d2efc7ba9040ab96f39",
       "type": "plugin",
-      "version": "1.0"
+      "version": "1.1"
     },
     {
       "description": "Adds a motion-trail to the caret *([gif](https://user-images.githubusercontent.com/3920290/83256814-085ccb00-a1ab-11ea-9e35-e6633cbed1a9.gif))*",
