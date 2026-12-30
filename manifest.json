@@ -2319,7 +2319,7 @@
       "id": "selectionhighlight",
       "mod_version": "3.11",
       "path": "plugins/selectionhighlight.lua",
-      "version": "0.4"
+      "version": "0.5"
     },
     {
       "description": "Displays the current time in the corner of the status view",

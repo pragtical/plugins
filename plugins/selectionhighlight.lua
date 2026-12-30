@@ -50,21 +50,20 @@ function DocView:draw_line_body(line, x, y)
   local line_height = draw_line_body(self, line, x, y)
   local line1, col1, line2, col2 = self.doc:get_selection(true)
   if line1 == line2 and col1 ~= col2 then
-    local selection = self.doc:get_text(line1, col1, line2, col2)
-    if not selection:match("^%s+$") then
+    local vcol1, vcol2 = get_visible_cols_range(self, line, 300)
+    if vcol1 == 0 or col2 - col1 > vcol2 - vcol1 + 1 then return line_height end
+    local selected_text = self.doc.lines[line1]:sub(col1, col2 - 1)
+    if not selected_text:match("^%s+$") then
       local lh = self:get_line_height()
-      local selected_text = self.doc.lines[line1]:sub(col1, col2 - 1)
-      local vcol1, vcol2 = get_visible_cols_range(self, line, 300)
       local current_line_text = self.doc.lines[line]:sub(vcol1, vcol2)
       local last_col = 1
-      if vcol1 == 0 or vcol2 == 1 then goto return_value end
       while true do
         local start_col, end_col = current_line_text:find(
           selected_text, last_col, true
         )
         if start_col == nil then break end
         -- don't draw box around the selection
-        if line ~= line1 or start_col ~= col1 then
+        if line ~= line1 or vcol1 + start_col - 1 ~= col1 then
           local x1, y1 = self:get_line_screen_position(line, vcol1 + start_col - 1)
           local x2, y2 = self:get_line_screen_position(line, vcol1 + end_col)
           if y1 ~= y2 then
@@ -77,6 +76,5 @@ function DocView:draw_line_body(line, x, y)
       end
     end
   end
-  ::return_value::
   return line_height
 end
