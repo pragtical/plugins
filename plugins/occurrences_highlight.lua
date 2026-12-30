@@ -90,22 +90,10 @@ config.plugins.occurrences = common.merge({
 local opts = config.plugins.occurrences
 
 
--- Calculate character pixel offset using Font:get_width
-local function get_column_x(docview, line, col)
-  local font = docview:get_font()
-  local line_text = (docview.doc and docview.doc.lines[line]) or ""
-  if font and font.get_width then
-    return font:get_width(line_text:sub(1, col - 1))
-  end
-  return 0
-end
-
 -- Extract word under caret
 local function get_word_at_caret(doc, line, col)
   local line_text = doc.lines[line]
   if not line_text then return nil end
-
-  line_text = line_text:gsub("\r?\n$", "")
 
   if col > #line_text or not line_text:sub(col, col):match("[%w_]") then
     if col > 1 and line_text:sub(col - 1, col - 1):match("[%w_]") then
@@ -154,46 +142,34 @@ local function get_target_string(doc)
   return nil
 end
 
--- Search entire file for occurrence locations
+local function find_match(text, needle, pos)
+  while true do
+    local s, e = text:find(needle, pos, true)
+    if not s then return end
+    if not opts.match_whole_word or (
+      not text:sub(s - 1, s - 1):match("[%w_]")
+      and not text:sub(e + 1, e + 1):match("[%w_]")
+    ) then
+      return s, e
+    end
+    pos = s + 1
+  end
+end
+
+-- Markers only need the first occurrence on each line. A single long
+-- line can contain millions of matches, so locate individual hits on draw.
 local function search_occurrences(doc, target)
   if not target or #target < opts.min_length then return nil end
   if not target:match("[%w_]") then return nil end
-
-  local is_case = opts.case_sensitive
-  local is_whole = opts.match_whole_word
-  local needle = is_case and target or target:lower()
+  local needle = opts.case_sensitive and target or target:lower()
   local results, lines = {}, {}
-
-  for i, line_text in ipairs(doc.lines) do
-    local haystack = is_case and line_text or line_text:lower()
-    local start_pos = 1
-
-    while start_pos <= #haystack do
-      local s, e = haystack:find(needle, start_pos, true)
-      if not s then break end
-
-      local valid = true
-      if is_whole then
-        local prev_char = s > 1 and line_text:sub(s - 1, s - 1) or ""
-        local next_char = e < #line_text and line_text:sub(e + 1, e + 1) or ""
-        if prev_char:match("[%w_]") or next_char:match("[%w_]") then
-          valid = false
-        end
-      end
-
-      if valid then
-        if not results[i] then
-          results[i] = {}
-          lines[#lines + 1] = i
-        end
-        table.insert(results[i], { col1 = s, col2 = e + 1 })
-      end
-
-      start_pos = s + 1
+  for i, text in ipairs(doc.lines) do
+    if find_match(opts.case_sensitive and text or text:lower(), needle, 1) then
+      results[i] = true
+      lines[#lines + 1] = i
     end
   end
-
-  return results, lines
+  return results, lines, needle
 end
 
 -- Share the search between text highlights and scrollbar markers.
@@ -206,6 +182,8 @@ local function get_occurrences_cached(dv)
 
   if dv.occurrences_cache
      and dv.occurrences_cache.doc == doc
+     and dv.occurrences_cache.whole == opts.match_whole_word
+     and dv.occurrences_cache.sensitive == opts.case_sensitive
      and dv.occurrences_cache.change_id == change_id
      and dv.occurrences_cache.line1 == line1
      and dv.occurrences_cache.col1 == col1
@@ -215,7 +193,7 @@ local function get_occurrences_cached(dv)
   end
 
   local target = get_target_string(doc)
-  local results, lines = search_occurrences(doc, target)
+  local results, lines, needle = search_occurrences(doc, target)
 
   dv.occurrences_cache = {
     doc = doc,
@@ -225,6 +203,9 @@ local function get_occurrences_cached(dv)
     line2 = line2,
     col2 = col2,
     results = results,
+    needle = needle,
+    whole = opts.match_whole_word,
+    sensitive = opts.case_sensitive,
     lines = lines
   }
 
@@ -235,26 +216,41 @@ end
 local draw_line_body = DocView.draw_line_body
 
 function DocView:draw_line_body(line, x, y)
-  if draw_line_body then
-    draw_line_body(self, line, x, y)
-  end
-
+  local height = draw_line_body(self, line, x, y)
   core.try(function()
-    local matches = get_occurrences_cached(self)
-    if matches and matches[line] then
-      local lh = self:get_line_height()
-
-      for _, match in ipairs(matches[line]) do
-        local x1 = x + get_column_x(self, line, match.col1)
-        local x2 = x + get_column_x(self, line, match.col2)
-        local w = x2 - x1
-
-        if w > 0 then
-          renderer.draw_rect(x1, y, w, lh, opts.colour)
+    local matches, cache = get_occurrences_cached(self)
+    if not matches or not matches[line] then return end
+    local text, needle = self.doc.lines[line], cache.needle
+    local first, last = 1, #text
+    if #text > 512 and self.get_visible_cols_range then
+      first, last = self:get_visible_cols_range(line)
+      if first == 0 then return end
+    end
+    -- Include hits crossing either edge and their word boundaries.
+    local offset = math.max(0, first - #needle - 1)
+    text = text:sub(offset + 1, last + #needle)
+    if not opts.case_sensitive then text = text:lower() end
+    local pos, lh = math.max(1, first - #needle + 1 - offset), self:get_line_height()
+    while true do
+      local s, e = find_match(text, needle, pos)
+      if not s or s + offset > last then break end
+      local col, stop = math.max(first, s + offset), math.min(last, e + offset) + 1
+      while col < stop do
+        local after = stop
+        if self.visual_row_from_position then
+          local row = self:visual_row_from_position(line, col)
+          local next_line, next_col = self:visual_position_from_row(row + 1)
+          if next_line == line and next_col > col then after = math.min(after, next_col) end
         end
+        local x1, y1 = self:get_line_screen_position(line, col)
+        local x2 = x + self:get_col_x_offset(line, after, true)
+        if x2 > x1 then renderer.draw_rect(x1, y1, x2 - x1, lh, opts.colour) end
+        col = after
       end
+      pos = s + 1
     end
   end)
+  return height
 end
 
 -- 2. Draw matching lines on the scrollbar or minimap.
