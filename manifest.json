@@ -2375,7 +2375,7 @@
       "id": "spellcheck",
       "mod_version": "3.11",
       "path": "plugins/spellcheck.lua",
-      "version": "0.5.2"
+      "version": "0.5.3"
     },
     {
       "description": "Displays the current date and time in the corner of the status view",

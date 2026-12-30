@@ -161,17 +161,6 @@ local function active_word(doc, line, tail)
 end
 
 
-local function compare_arrays(a, b)
-  if b == a then return true end
-  if not a or not b then return false end
-  if #b ~= #a then return false end
-  for i=1,#a do
-    if b[i] ~= a[i] then return false end
-  end
-  return true
-end
-
-
 local function check_doc(doc, line)
   if
     not config.plugins.spellcheck.enabled
@@ -240,6 +229,8 @@ end
 local prev_tokenize_line = Highlighter.tokenize_line
 function Highlighter:tokenize_line(idx, state, ...)
   local res = prev_tokenize_line(self, idx, state, ...)
+  -- The text is unchanged between passes over an incomplete line.
+  if res.resume and ... then return res end
   if
     check_doc(self.doc)
     or
@@ -314,22 +305,28 @@ function DocView:draw_line_text(idx, x, y)
 
   if font_canary ~= style.code_font
     or font_size_canary ~= style.code_font:get_size()
-    or not compare_arrays(self.wrapped_lines, self.old_wrapped_lines)
   then
     font_canary = style.code_font
     font_size_canary = style.code_font:get_size()
-    self.old_wrapped_lines = self.wrapped_lines
     reset_cache()
   end
-  local vs, ve, uvs, uve = get_visible_cols_range(self, idx, 50)
-  local wraps = self:get_line_wraps(idx)
+  local vs, ve = get_visible_cols_range(self, idx, 50)
+  if vs == 0 then return lh end
+  -- Only breaks inside the checked range affect the underline positions.
+  local first = self:visual_row_from_position(idx, vs)
+  local last = self:visual_row_from_position(idx, ve)
+  local wraps = {}
+  for row = first, last do
+    local _, col = self:visual_position_from_row(row)
+    wraps[#wraps + 1] = col
+  end
   local cache_key = string.format(
     "%s:%s:%s:%s:%s",
     tostring(x),
-    tostring(self:visual_row_from_position(idx, 1)),
+    tostring(first),
     tostring(vs),
     tostring(ve),
-    wraps and table.concat(wraps, ",") or ""
+    table.concat(wraps, ",")
   )
   if
     not spell_cache[self.doc.highlighter][idx]
@@ -339,7 +336,12 @@ function DocView:draw_line_text(idx, x, y)
 
     local calculated = {}
     local s, e, us, ue = 0, 0, 0, 0
-    local text = self.doc.lines[idx]:usub(uvs, uve)
+    local source = self.doc.lines[idx]
+    -- ve is the first byte of the last visible character.
+    while (source:byte(ve + 1) or 0) >= 128 and source:byte(ve + 1) < 192 do
+      ve = ve + 1
+    end
+    local text = source:sub(vs, ve)
     local ox, oy = self:get_content_offset()
     local gw = self:get_gutter_width()
     local line_count = self:visual_line_count()
