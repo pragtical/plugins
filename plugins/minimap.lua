@@ -532,6 +532,9 @@ function MiniMap:draw(view)
   local last_batch_end = -1
   -- Cached lines must still fill the track when it expands.
   local minimap_cutoff_x = math.max(opts.width, w)
+  -- Even a single token may span megabytes. Four bytes per character
+  -- cover the widest UTF-8 encoding that could still fit in the track.
+  local max_bytes = 4 * (math.ceil(minimap_cutoff_x / char_spacing) + 1)
   local batch_syntax_type = nil
   local function flush_batch(type, cache)
     if batch_width > 0 then
@@ -582,8 +585,14 @@ function MiniMap:draw(view)
   local token_line, tokens, token_index, token_col
   local function build_cache(line, start_col, end_col)
     if line ~= token_line or start_col < token_col then
-      tokens = dv.doc.highlighter:get_line(line).tokens
-      token_line, token_index, token_col = line, 1, 1
+      local highlighter = dv.doc.highlighter
+      token_line = line
+      if start_col > 1 and highlighter.get_token_position then
+        token_index, token_col, tokens = highlighter:get_token_position(line, start_col)
+      else
+        tokens = highlighter:get_line(line).tokens
+        token_index, token_col = 1, 1
+      end
     end
     local cache = {}
     local col = token_col
@@ -600,6 +609,12 @@ function MiniMap:draw(view)
           end
           local from = math.max(start_col, token_start) - token_start + 1
           local to = end_col and math.min(end_col - 1, token_end - 1) - token_start + 1 or text_len
+          if to >= from + max_bytes then
+            to = from + max_bytes - 1
+            while text:byte(to + 1) >= 128 and text:byte(to + 1) < 192 do
+              to = to - 1
+            end
+          end
           if from <= to then
             text = text:sub(from, to)
             local start = 1
