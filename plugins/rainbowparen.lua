@@ -4,7 +4,6 @@ local style = require "core.style"
 local config = require "core.config"
 local common = require "core.common"
 local command = require "core.command"
-local tokenizer = require "core.tokenizer"
 local Highlighter = require "core.doc.highlighter"
 
 config.plugins.rainbowparen = common.merge({
@@ -32,12 +31,25 @@ local function parenstyle(parenstack)
   return "paren" .. ((#parenstack % config.plugins.rainbowparen.parens) + 1)
 end
 
-local function apply_rainbow(tokens, parenstack)
-  parenstack = parenstack or ""
-  local newres = {}
+local function apply_rainbow(line, parenstack, resume)
+  local tokens = line.base_tokens
+  local start, newres = 1, {}
+  if resume and resume.init_parenstack == parenstack and resume.base_tokens == tokens
+    and resume.restart then
+    start, newres, parenstack = resume.restart, resume.tokens, resume.stack
+    for i = #newres, resume.keep + 1, -1 do newres[i] = nil end
+  end
   -- split parens out
   -- the stock tokenizer can't do this because it merges identical adjacent tokens
-  for _, type, text in tokenizer.each_token(tokens) do
+  -- Both tokenizers can merge the last complete token on resume.
+  -- Keep the colored prefix before that token and the incomplete tail.
+  local restart = line.resume and tokens[#tokens - 1] == "incomplete"
+    and math.max(1, #tokens - 3)
+  for i = start, #tokens, 2 do
+    if i == restart then
+      line.restart, line.keep, line.stack = i, #newres, parenstack
+    end
+    local type, text = tokens[i], tokens[i + 1]
     if type == "normal" or type == "symbol" then
       for normtext1, paren, normtext2 in text:gmatch("([^%(%[{}%]%)]*)([%(%[{}%]%)]?)([^%(%[{}%]%)]*)") do
         if #normtext1 > 0 then
@@ -81,9 +93,10 @@ local function set_max_wanted_line(self, idx)
   end
 end
 
-local function recolor_line(line, parenstack)
+local function recolor_line(line, parenstack, previous)
   line.init_parenstack = parenstack
-  line.tokens, line.parenstack = apply_rainbow(line.base_tokens or line.tokens, parenstack)
+  line.base_tokens = line.base_tokens or line.tokens
+  line.tokens, line.parenstack = apply_rainbow(line, parenstack, previous)
   return line
 end
 
@@ -109,10 +122,9 @@ local function tokenize_highlighter_line(self, idx, state, parenstack, resume)
   -- Older cores interpret any fourth-argument table as a raw resume.
   local res = highlighter_tokenize_line(self, idx, state, resume)
   res.first_line = idx == 1
-  res.init_parenstack = parenstack or ""
-  res.base_tokens = res.tokens
-  res.tokens, res.parenstack = apply_rainbow(res.base_tokens, res.init_parenstack)
-  return res
+  local previous = self.lines[idx]
+  if not resume or not previous or previous.resume ~= resume then previous = nil end
+  return recolor_line(res, parenstack or "", previous)
 end
 
 function Highlighter:tokenize_line(idx, state, resume)
