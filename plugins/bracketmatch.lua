@@ -75,6 +75,7 @@ config.plugins.bracketmatch = common.merge({
 }, config.plugins.bracketmatch)
 
 
+local SCAN_CHUNK = 128 * 1024
 local bracket_maps = {
   -- [     ]    (     )    {      }
   { [91] = 93, [40] = 41, [123] = 125, direction =  1 },
@@ -83,17 +84,24 @@ local bracket_maps = {
 }
 
 
---- @param doc core.doc
---- @param line integer
---- @param col integer
---- @return string? type
---- @return string? text
-local function get_token_at(doc, line, col)
-  local column = 0
-  for _,type,text in doc.highlighter:each_token(line) do
-    column = column + #text
-    if column >= col then return type, text end
+-- Older editors have no sparse token index. Seek once per line there too.
+local function token_position(doc, line, col)
+  local highlighter = doc.highlighter
+  if highlighter.get_token_position then
+    return highlighter:get_token_position(line, col)
   end
+  local tokens = highlighter:get_line(line).tokens
+  local i, first = 1, 1
+  while tokens[i] and first + #tokens[i + 1] <= col do
+    first, i = first + #tokens[i + 1], i + 2
+  end
+  return i, first, tokens
+end
+
+
+local function get_token_at(doc, line, col)
+  local i, _, tokens = token_position(doc, line, col)
+  return tokens[i]
 end
 
 
@@ -107,41 +115,43 @@ local function get_token_context(type)
 end
 
 
---- @param doc core.doc
---- @param line integer
---- @param col integer
---- @param line_limit integer
---- @param open_byte integer
---- @param close_byte integer
---- @param direction integer
---- @param context string
---- @return integer? line
---- @return integer? col
-local function get_matching_bracket(
-  doc, line, col, line_limit, open_byte, close_byte, direction, context
-)
-  local end_line = line + line_limit * direction
-  local depth = 0
-
-  while line ~= end_line do
-    local byte = doc.lines[line]:byte(col)
-    if byte == open_byte or byte == close_byte then
-      local type = get_token_at(doc, line, col)
-      if get_token_context(type) == context then
-        if byte == open_byte then
-          depth = depth + 1
+-- Walk the token stream in the same direction as the bracket scan.
+-- Delimiters are ASCII, so byte scanning also works on UTF-8 lines.
+local function get_matching_bracket(doc, line, col, limit, open, close, direction)
+  local stop = line + limit * direction
+  local depth, scanned = 0, 0
+  local context
+  while line ~= stop and doc.lines[line] do
+    local text = doc.lines[line]
+    local index, first, tokens
+    for pos = col, direction == 1 and #text or 1, direction do
+      local byte = text:byte(pos)
+      if byte == open or byte == close then
+        if not index then
+          index, first, tokens = token_position(doc, line, pos)
+          context = context or get_token_context(tokens[index])
+        elseif direction == 1 then
+          while tokens[index] and first + #tokens[index + 1] <= pos do
+            first, index = first + #tokens[index + 1], index + 2
+          end
         else
-          depth = depth - 1
-          if depth == 0 then return line, col end
+          while index > 1 and first > pos do
+            first, index = first - #tokens[index - 1], index - 2
+          end
+        end
+        if get_token_context(tokens[index]) == context then
+          depth = depth + (byte == open and 1 or -1)
+          if depth == 0 then return line, pos end
         end
       end
+      scanned = scanned + 1
+      if scanned == SCAN_CHUNK and limit < math.huge then
+        scanned = 0
+        coroutine.yield(false)
+      end
     end
-
-    local prev_line, prev_col = line, col
-    line, col = doc:position_offset(line, col, direction)
-    if line == prev_line and col == prev_col then
-      break
-    end
+    line = line + direction
+    col = direction == 1 and 1 or (doc.lines[line] and #doc.lines[line])
   end
 end
 
@@ -164,40 +174,55 @@ local function update_state(line_limit)
   local line, col = doc:get_selection()
   local change_id = doc:get_change_id()
   if  state.doc == doc and state.line == line and state.col == col
-  and state.change_id == change_id and state.limit == line_limit then
+  and state.change_id == change_id and state.limit == line_limit
+  and state.syntax == doc.syntax
+  and (not state.waiting or doc.highlighter.lines[line] and doc.highlighter.lines[line].resume) then
     return
   end
 
   -- find matching bracket if we're on a bracket
-  local line2, col2
+  state = {
+    change_id = change_id, doc = doc, syntax = doc.syntax,
+    line = line, col = col, limit = line_limit
+  }
   for _, map in ipairs(bracket_maps) do
     for i = 0, -1, -1 do
       local line, col = doc:position_offset(line, col, i)
       local open = doc.lines[line]:byte(col)
       local close = map[open]
       if close then
-        local context = get_token_context(get_token_at(doc, line, col))
         -- i == 0 if the cursor is on the left side of a bracket (or -1 when on right)
         select_adj = i + 1 -- if i == 0 then select_adj = 1 else select_adj = 0 end
-        line2, col2 = get_matching_bracket(
-          doc, line, col, line_limit, open, close, map.direction, context
-        )
-        goto found
+        -- A resume can replace the unfinished tail during a long scan.
+        if line_limit < math.huge and #doc.lines[line] > SCAN_CHUNK
+          and doc.highlighter:get_line(line).resume then
+          state.waiting = true
+          return
+        end
+        local scan = coroutine.wrap(get_matching_bracket)
+        local l, c = scan(doc, line, col, line_limit, open, close, map.direction)
+        if l == false then
+          -- Continue expensive automatic matches between frames. A new
+          -- selection or edit replaces state and cancels the pending scan.
+          local pending = state
+          core.add_thread(function()
+            while state == pending do
+              local target, column = scan()
+              if target ~= false then
+                state.line2, state.col2 = target, column
+                core.redraw = true
+                return
+              end
+              coroutine.yield()
+            end
+          end)
+        else
+          state.line2, state.col2 = l, c
+        end
+        return
       end
     end
   end
-  ::found::
-
-  -- update
-  state = {
-    change_id = change_id,
-    doc = doc,
-    line = line,
-    col = col,
-    line2 = line2,
-    col2 = col2,
-    limit = line_limit,
-  }
 end
 
 
@@ -252,6 +277,9 @@ end
 --- @param col integer
 --- @param width integer
 local function draw_decoration(dv, x, y, line, col, width)
+  -- Measuring the far end of a huge unwrapped line can dominate the scan.
+  if #dv.doc.lines[line] > SCAN_CHUNK and not dv.wrapped_settings
+    and col > dv:get_x_offset_col(line, dv.scroll.x + dv.size.x) then return end
   local conf = config.plugins.bracketmatch
   local color = style.bracketmatch_color or style.syntax["function"]
   local char_color = style.bracketmatch_char_color
