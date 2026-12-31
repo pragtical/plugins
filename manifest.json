@@ -974,12 +974,12 @@
     },
     {
       "description": "Syntax for [Dockerfile](https://docs.docker.com/reference/dockerfile.md)",
-      "id": "language_dockerfile",
-      "mod_version": "3",
       "extra": {
         "author": "deejayy",
         "license": "MIT"
       },
+      "id": "language_dockerfile",
+      "mod_version": "3",
       "path": "plugins/language_dockerfile.lua",
       "tags": [
         "language"
