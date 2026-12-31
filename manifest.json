@@ -2308,6 +2308,17 @@
       "version": "0.2"
     },
     {
+      "description": "Reopen last closed file reverse order of closing.",
+      "id": "reopen_closed",
+      "mod_version": "3",
+      "extra": {
+        "author": "deejayy",
+        "license": "MIT"
+      },
+      "path": "plugins/reopen_closed.lua",
+      "version": "0.5.6"
+    },
+    {
       "description": "Displays current scale (zoom) in status view (depends on scale plugin)",
       "id": "scalestatus",
       "mod_version": "3",
