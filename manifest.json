@@ -40,6 +40,7 @@
         "github": {},
         "github-dark-dimmed": {},
         "github_dark": {},
+        "git-lite": {},
         "gruvbox-material-dark-hard": {},
         "gruvbox-material-dark-medium": {},
         "gruvbox-material-dark-soft": {},
@@ -632,6 +633,17 @@
       "mod_version": "3.1",
       "path": "plugins/gitopen.lua",
       "version": "0.2"
+    },
+    {
+      "description": "Git Lite - source control inspired by VSCode",
+      "id": "git-lite",
+      "extra": {
+        "author": "deejayy",
+        "license": "MIT"
+      },
+      "mod_version": "3.1",
+      "path": "plugins/git-lite",
+      "version": "0.5.6"
     },
     {
       "description": "Displays git branch and insert/delete count in status bar *([screenshot](https://user-images.githubusercontent.com/3920290/81107223-bcea3080-8f0e-11ea-8fc7-d03173f42e33.png))*",
@@ -2831,3 +2843,4 @@
     "https://github.com/pragtical/ide:master"
   ]
 }
+
