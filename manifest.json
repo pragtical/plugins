@@ -2451,8 +2451,8 @@
       "description": "An integrated terminal for pragtical.",
       "id": "terminal",
       "mod_version": "3",
-      "remote": "https://github.com/pragtical/terminal.git:1462efa47e486e951f9c741f70487823b70a414a",
-      "version": "2.3"
+      "remote": "https://github.com/pragtical/terminal.git:bc4dcd1a083b16d584abc36e6b9eedeaaeb45887",
+      "version": "2.4"
     },
     {
       "description": "Switches between two last used themes (colors).",
