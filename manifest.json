@@ -121,6 +121,7 @@
         "language_d": {},
         "language_dart": {},
         "language_diff": {},
+        "language_dockerfile": {},
         "language_edp": {},
         "language_ejs": {},
         "language_elixir": {},
@@ -970,6 +971,20 @@
         "language"
       ],
       "version": "0.1"
+    },
+    {
+      "description": "Syntax for [Dockerfile](https://docs.docker.com/reference/dockerfile.md)",
+      "id": "language_dockerfile",
+      "mod_version": "3",
+      "extra": {
+        "author": "deejayy",
+        "license": "MIT"
+      },
+      "path": "plugins/language_dockerfile.lua",
+      "tags": [
+        "language"
+      ],
+      "version": "0.5.6"
     },
     {
       "description": "Syntax for the [Djot](https://djot.net/) markup language",
@@ -2831,3 +2846,4 @@
     "https://github.com/pragtical/ide:master"
   ]
 }
+
