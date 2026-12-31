@@ -2309,12 +2309,12 @@
     },
     {
       "description": "Reopen last closed file reverse order of closing.",
-      "id": "reopen_closed",
-      "mod_version": "3",
       "extra": {
         "author": "deejayy",
         "license": "MIT"
       },
+      "id": "reopen_closed",
+      "mod_version": "3",
       "path": "plugins/reopen_closed.lua",
       "version": "0.5.6"
     },
