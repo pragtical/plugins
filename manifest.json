@@ -468,8 +468,8 @@
       "id": "elevator",
       "mod_version": "3",
       "name": "Elevator",
-      "remote": "https://github.com/0riginaln0/elevator:b26ee75e5ac2c668059e9947b563de92053f8b05",
-      "version": "0.1.1"
+      "remote": "https://github.com/0riginaln0/elevator:59fea9d96d5f4d5adda70acc308907488c0de477",
+      "version": "0.1.2"
     },
     {
       "description": "Quickly insert emoji via text description",
