@@ -2147,7 +2147,7 @@
       "id": "minimap",
       "mod_version": "3.11",
       "path": "plugins/minimap.lua",
-      "version": "0.4.2"
+      "version": "0.5.0"
     },
     {
       "description": "Modal editing support for Pragtical",
