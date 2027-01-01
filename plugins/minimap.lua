@@ -32,6 +32,8 @@ config.plugins.minimap = common.merge({
   scale = 1,
   -- number of spaces needed to split a token
   spaces_to_split = 2,
+  -- file extensions to disable minimap
+  exclude = {},
   -- hide on small docs (can be true, false or min number of lines)
   avoid_small_docs = false,
   -- how many spaces one tab is equivalent to
@@ -113,6 +115,13 @@ config.plugins.minimap = common.merge({
       path = "avoid_small_docs",
       type = "toggle",
       default = false
+    },
+    {
+      label = "Exclude",
+      description = "File extensions to disable the minimap.",
+      path = "exclude",
+      type = "LIST_STRINGS",
+      default = {}
     },
     {
       label = "Small Docs definition",
@@ -240,7 +249,6 @@ end
 local prev_insert_notify = Highlighter.insert_notify
 function Highlighter:insert_notify(line, n, ...)
   prev_insert_notify(self, line, n, ...)
-  local blanks = { }
   if not highlighter_cache[self] then
     highlighter_cache[self] = {}
   else
@@ -351,11 +359,27 @@ MiniMap.line_highlight_color = no_highlight
 
 
 function MiniMap:is_minimap_enabled()
+  local opts = config.plugins.minimap
+
+  -- always disable regardless of self.enabled/config.plugins.minimap.enabled
+  local doc = self.dv.doc
+  local filename = doc and doc.filename
+  local ext = type(filename) == "string" and filename:match("%.([^%.]+)$")
+  if opts.exclude and ext then
+    local ext_lower = ext:lower()
+    local exclude_exts = type(opts.exclude) == "table" and opts.exclude or {}
+    for _, exclude_ext in ipairs(exclude_exts) do
+      if type(exclude_ext) == "string" and ext_lower == exclude_ext:lower() then
+        return false
+      end
+    end
+  end
+
   if self.enabled ~= nil then return self.enabled end
-  if not config.plugins.minimap.enabled then return false end
-  if config.plugins.minimap.avoid_small_docs then
-    if type(config.plugins.minimap.avoid_small_docs) == "number" then
-      return self.dv:visual_line_count() > config.plugins.minimap.avoid_small_docs
+  if not opts.enabled then return false end
+  if opts.avoid_small_docs then
+    if type(opts.avoid_small_docs) == "number" then
+      return self.dv:visual_line_count() > opts.avoid_small_docs
     else
       return self.dv:get_scrollable_size() > self.dv.size.y
     end
