@@ -1,0 +1,12 @@
+{
+  "addons": [
+    {
+      "id": "git-lite",
+      "name": "Git Lite",
+      "description": "Git source control with a VS Code-like sidebar: staging by line, history graph, conflicts, stashes, blame, tags and remotes.",
+      "version": "0.1.0",
+      "mod_version": "3.16.0",
+      "tags": ["git"]
+    }
+  ]
+}
